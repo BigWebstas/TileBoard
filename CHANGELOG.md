@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.16.0](https://github.com/resoai/TileBoard/compare/v2.15.0...v2.16.0) (2026-12-24)
+
+
+### Features
+
+* add cover fill, light colors, trend lines, open warnings and motion effects ([3dcc8a9](https://github.com/resoai/TileBoard/commit/3dcc8a9b1f0d6448d0c34163483d924a869088f0))
+* add open duration, speed ring, wind arrow, daily range and touch effects ([b7fd673](https://github.com/resoai/TileBoard/commit/b7fd6734947e4c93f1249503141836a984126bd8))
+
 ## [2.15.0](https://github.com/resoai/TileBoard/compare/v2.14.0...v2.15.0) (2026-12-24)
 
 
