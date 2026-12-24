@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.15.0](https://github.com/resoai/TileBoard/compare/v2.14.0...v2.15.0) (2026-12-24)
+
+
+### Features
+
+* add night mode, value colors and flash, media bars and slider fill ([5f783af](https://github.com/resoai/TileBoard/commit/5f783af66b2623086f587d9526607c55f7c3ae1a))
+* **themes:** show fan speed, vacuum state, alerts and offline tiles ([8e97a30](https://github.com/resoai/TileBoard/commit/8e97a30ad6d673f5f8c403bb9a1df760591d1f52))
+
 ## [2.14.0](https://github.com/resoai/TileBoard/compare/v2.13.0...v2.14.0) (2026-12-24)
 
 
