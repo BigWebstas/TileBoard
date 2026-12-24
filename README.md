@@ -90,6 +90,12 @@ var CONFIG = {
     */
    nightMode: 'sun',
    nightMode: {start: '22:00', end: '07:00'},
+   /* tapRipple: Spread a circle from the finger when a tile is tapped (optional, default: false). */
+   tapRipple: true,
+   /* fadeInTiles: Briefly fade in the tiles after loading and when a screensaver ends (optional, default: false).
+    * For Fully Kiosk's own screensaver, enable its JavaScript interface.
+    */
+   fadeInTiles: true,
    /* locale: locale used for date and number formats - available locales: it, de, es, fr, pt, ru, nl, pl, en-gb, en-us (default).
     * The system uses localization files from the package angular-i18n.
     * You can add your own locale, if it is not included already, by adding the corresponding file from the angular-i18n
@@ -312,6 +318,27 @@ Tile Object. [Click here for some real-life examples](TILE_EXAMPLES.md)
    * (optional) (default=false)
    */
   trend: true,
+  /* showRange: With `trend`, also show the highest and lowest value of the last 24 hours
+   * (optional) (default=false)
+   */
+  showRange: true,
+  /* windDirection: A sensor with the wind direction in degrees, shown as an arrow in the direction the wind blows
+   * and the compass point it comes from
+   * (optional)
+   */
+  windDirection: 'sensor.wind_direction',
+  /* rollNumber: Count to the new value when a number changes (SENSOR tiles)
+   * (optional) (default=false)
+   */
+  rollNumber: true,
+  /* showDuration: Show how long the entity has been open, on or unlocked in place of the subtitle
+   * (optional) (default=false)
+   */
+  showDuration: true,
+  /* speedRing: Show the speed of a FAN as a ring around its icon instead of a percentage
+   * (optional) (default=false)
+   */
+  speedRing: true,
   /* states: Map a state from HomeAssistant to a different value for TileBoard to display.
    * (optional)
    */

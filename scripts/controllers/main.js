@@ -179,12 +179,56 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       return start <= end ? now >= start && now < end : now >= start || now < end;
    }
 
-   const hasOpenWarnings = CONFIG.pages.some(
-      page => (page.groups || []).some(group => (group.items || []).some(item => item.warnAfter)));
+   const showsTime = CONFIG.pages.some(
+      page => (page.groups || []).some(
+         group => (group.items || []).some(item => item.warnAfter || item.showDuration)));
 
-   if (hasOpenWarnings || CONFIG.nightMode && CONFIG.nightMode !== 'sun') {
+   if (showsTime || CONFIG.nightMode && CONFIG.nightMode !== 'sun') {
       // Nothing else may update the view when only the time has changed.
       setInterval(updateView, 30 * 1000);
+   }
+
+   let isWaking = false;
+
+   // Lets the tiles fade in, after loading and when a screensaver ends.
+   function wakeTiles () {
+      if (!CONFIG.fadeInTiles || isWaking) {
+         return;
+      }
+
+      isWaking = true;
+      $timeout(function () {
+         isWaking = false;
+      }, 800);
+   }
+
+   if (CONFIG.fadeInTiles && window.fully && window.fully.bind) {
+      window.onFullyScreensaverStop = wakeTiles;
+      window.fully.bind('onScreensaverStop', 'onFullyScreensaverStop();');
+   }
+
+   if (CONFIG.tapRipple) {
+      document.addEventListener('onpointerdown' in window ? 'pointerdown' : 'mousedown', showRipple, true);
+   }
+
+   function showRipple (event) {
+      const tile = event.target.closest && event.target.closest('.item.-clickable');
+
+      if (!tile) {
+         return;
+      }
+
+      const bounds = tile.getBoundingClientRect();
+      const overlay = document.createElement('div');
+      const circle = document.createElement('div');
+
+      overlay.className = 'item-overlay';
+      circle.className = 'item-ripple';
+      circle.style.left = event.clientX - bounds.left + 'px';
+      circle.style.top = event.clientY - bounds.top + 'px';
+      overlay.appendChild(circle);
+      tile.appendChild(overlay);
+      setTimeout(() => overlay.parentNode && overlay.parentNode.removeChild(overlay), 600);
    }
 
    $scope.getBodyClass = function () {
@@ -232,6 +276,10 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
       if (isNight()) {
          scrollClasses.push('-night');
+      }
+
+      if (isWaking) {
+         scrollClasses.push('-waking');
       }
 
       return bodyClass.concat(scrollClasses);
@@ -708,6 +756,45 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       return Math.round(Math.min(1, Math.max(0, minutes / item.warnAfter || 0)) * 20) / 20;
    };
 
+   function getOpenDuration (item, entity) {
+      const minutes = Math.max(0, Math.floor((Date.now() - new Date(entity.last_changed).getTime()) / 60000)) || 0;
+      const hours = Math.floor(minutes / 60);
+
+      const name = item.states && item.states[entity.state] || entity.state;
+
+      return name.charAt(0).toUpperCase() + name.slice(1) + ' for ' + (minutes < 60 ? minutes + ' min' : hours < 48 ? hours + ' h' : Math.floor(hours / 24) + ' days');
+   }
+
+   // Where the wind blows to. Sensors report where it comes from.
+   $scope.windArrowStyles = function (item) {
+      const target = parseFloat($scope.states[item.windDirection].state) + 180;
+      const angle = item._windAngle;
+
+      if (!isNaN(target)) {
+         // Turn the short way round, for example from 350 to 370 instead of to 10.
+         item._windAngle = angle === undefined ? target : angle + ((target - angle) % 360 + 540) % 360 - 180;
+      }
+
+      return { transform: `rotate(${item._windAngle || 0}deg)` };
+   };
+
+   $scope.hasWindDirection = function (item) {
+      const sensor = $scope.states[item.windDirection];
+
+      return Boolean(sensor) && !isNaN(parseFloat(sensor.state));
+   };
+
+   $scope.windName = function (item) {
+      const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+      return names[Math.round(parseFloat($scope.states[item.windDirection].state) / 45) % 8];
+   };
+
+   $scope.showSpeedRing = function (item, entity) {
+      return Boolean(item.speedRing) && entity.state === 'on' && !entity.attributes.preset_modes
+         && typeof entity.attributes.percentage === 'number';
+   };
+
    $scope.isMoving = function (item, entity) {
       if (item._wait && item._wait.state !== entity.state) {
          item._wait = null;
@@ -826,6 +913,10 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    };
 
    $scope.entitySubtitle = function (item, entity) {
+      if (item.showDuration && isOpen(entity)) {
+         return getOpenDuration(item, entity);
+      }
+
       return getItemFieldValue('subtitle', item, entity);
    };
 
@@ -2343,6 +2434,9 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
          const isReconnect = $scope.ready;
 
+         if (!$scope.ready) {
+            wakeTiles();
+         }
          $scope.ready = true;
          $scope.disconnected = false;
          realReadyState = true;
@@ -2709,6 +2803,9 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
    // @ts-ignore
    window.setScreensaverShown = function (state) {
+      if ($scope.screensaverShown && !state) {
+         wakeTiles();
+      }
       $scope.screensaverShown = state;
 
       updateView();

@@ -945,6 +945,117 @@ body {
    }
 }
 
+.item-range,
+.item-wind {
+   position: absolute;
+   top: 5px;
+   right: 12px;
+   font-size: 0.85em;
+   opacity: 0.8;
+   white-space: nowrap;
+}
+
+.item-wind {
+   z-index: 2;
+
+   &.-calm {
+      opacity: 0.4;
+   }
+
+   &--arrow {
+      display: inline-block;
+      transition: transform 0.8s ease-in-out;
+   }
+}
+
+// Takes the place of the percentage, left of the speed buttons.
+.item-speed-ring {
+   position: absolute;
+   top: ~"calc(50% - 41px)";
+   left: 20px;
+   width: 72px;
+   height: 72px;
+   transform: rotate(-90deg);
+   pointer-events: none;
+
+   circle {
+      fill: none;
+      stroke: rgba(128, 128, 128, 0.3);
+      stroke-width: 2.4px;
+
+      &.-value {
+         stroke: var(--ha-active, currentColor);
+         stroke-linecap: round;
+         transition: stroke-dasharray 0.5s ease;
+      }
+   }
+}
+
+.item .item-entity.-with-ring {
+   left: 20px;
+   right: auto;
+   width: 72px;
+
+   .item-entity--icon {
+      font-size: 44px;
+   }
+}
+
+.item-background--layer {
+   position: absolute;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   left: 0;
+   background-size: cover;
+   background-position: center;
+   border-radius: inherit;
+   animation: fadeIn 0.8s ease;
+
+   &.-hidden {
+      opacity: 0;
+      transition: opacity 0.7s ease;
+   }
+}
+
+// Opt-in with `tapRipple` in the config.
+.item-ripple {
+   position: absolute;
+   width: 40px;
+   height: 40px;
+   margin: -20px;
+   border-radius: 50%;
+   background: rgba(160, 160, 160, 0.35);
+   animation: ripple 0.55s ease-out forwards;
+}
+
+@keyframes ripple {
+   100% {
+      opacity: 0;
+      transform: scale(9);
+   }
+}
+
+// Opt-in with `fadeInTiles` in the config. All tiles are visible within half a second.
+@keyframes tileIn {
+   0% {
+      opacity: 0;
+      transform: scale(0.96);
+   }
+}
+
+body.-waking .group .item {
+   animation: tileIn 0.2s ease-out backwards;
+}
+
+.wake-delay(@i) when (@i > 0) {
+   body.-waking .group [tile]:nth-child(@{i}) .item {
+      animation-delay: unit(@i * 10, ms);
+   }
+   .wake-delay(@i - 1);
+}
+.wake-delay(28);
+
 // Shown while a cover or lock is moving.
 .item-overlay.-moving::before {
    content: '';
@@ -2768,7 +2879,8 @@ body.-night::after {
 }
 
 // Only shown by themes that style it.
-.media-player--bars {
+.media-player--bars,
+.media-player--off {
    display: none;
 }
 
@@ -2820,6 +2932,9 @@ body.-night::after {
    .datetime-popup-container,
    .connection-lost,
    .media-player--bars i,
+   .item-ripple,
+   .item-background--layer,
+   body.-waking .group .item,
    .item-overlay.-moving::before,
    .item.-icon-a .item-entity--icon::before,
    .item.-icon-b .item-entity--icon::before,

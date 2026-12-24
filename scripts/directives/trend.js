@@ -42,7 +42,7 @@ function toPoints (states, start) {
 /**
  * @ngInject
  *
- * Draws the last 24 hours of a numeric sensor as a faint line.
+ * Draws the last 24 hours of a numeric sensor as a faint line, optionally with its highest and lowest value.
  *
  * @type {angular.IDirectiveFactory}
  */
@@ -51,8 +51,11 @@ export default function (Api) {
       restrict: 'A',
       scope: {
          trend: '=',
+         showRange: '=',
       },
-      template: '<svg class="item-trend" viewBox="0 0 100 100" preserveAspectRatio="none"><path></path></svg>',
+      template: '<svg class="item-trend" viewBox="0 0 100 100" preserveAspectRatio="none"><path></path></svg>'
+         + '<div class="item-range" ng-if="showRange && range"><i class="mdi mdi-arrow-up"></i>{{ range.high }}'
+         + ' <i class="mdi mdi-arrow-down"></i>{{ range.low }}</div>',
       link ($scope, $el) {
          const path = $el[0].querySelector('path');
 
@@ -75,6 +78,13 @@ export default function (Api) {
                   // Keep the old line when the request fails.
                   if (data && data[0]) {
                      draw(toPoints(data[0], start));
+
+                     const values = data[0].map(state => parseFloat(state.state)).filter(value => !isNaN(value));
+
+                     $scope.range = values.length ? {
+                        high: Math.round(Math.max.apply(null, values)),
+                        low: Math.round(Math.min.apply(null, values)),
+                     } : null;
                   }
                });
          };

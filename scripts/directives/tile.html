@@ -9,7 +9,18 @@
 >
    <div class="item-clickable"></div>
 
-   <div ng-if="item.bg || item.bgSuffix" class="item-background" ng-style="itemBgStyles(item, entity)"></div>
+   <div
+      ng-if="(item.bg || item.bgSuffix) && item.type !== TYPES.MEDIA_PLAYER"
+      class="item-background"
+      ng-style="itemBgStyles(item, entity)"
+   ></div>
+
+   <div
+      ng-if="(item.bg || item.bgSuffix) && item.type === TYPES.MEDIA_PLAYER"
+      class="item-background"
+      ng-style="{opacity: itemBgStyles(item, entity).opacity}"
+      fading-image="itemBgStyles(item, entity).backgroundImage"
+   ></div>
 
    <div ng-if="item.lightColor && entity.state === 'on'" class="item-tint" ng-style="lightColorStyles(entity)"></div>
 
@@ -19,7 +30,16 @@
       <div class="item-cover-fill" ng-style="coverFillStyles(item, entity)"></div>
    </div>
 
-   <div ng-if="item.trend" class="item-overlay" trend="entity.entity_id"></div>
+   <div ng-if="item.trend" class="item-overlay" trend="entity.entity_id" show-range="item.showRange"></div>
+
+   <div
+      ng-if="item.windDirection && hasWindDirection(item)"
+      class="item-wind"
+      ng-class="{'-calm': !(entity.state > 0)}"
+   >
+      <span class="item-wind--arrow mdi mdi-navigation" ng-style="windArrowStyles(item)"></span>
+      <span ng-bind="windName(item)"></span>
+   </div>
 
    <div ng-if="isMoving(item, entity)" class="item-overlay -moving"></div>
 
@@ -91,7 +111,8 @@
 
    <div ng-if="item.type === TYPES.SENSOR" class="item-entity-container">
       <div class="item-entity">
-         <span ng-bind="entityValue(item, entity)" class="item-entity--value"></span>
+         <span ng-if="!item.rollNumber" ng-bind="entityValue(item, entity)" class="item-entity--value"></span>
+         <span ng-if="item.rollNumber" rolling-value="entityValue(item, entity)" class="item-entity--value"></span>
 
          <span ng-if="(_unit = entityUnit(item, entity))" class="item-entity--unit" ng-bind="_unit"></span>
       </div>
@@ -134,10 +155,21 @@
       <div
          class="item-entity"
          ng-if="(_icon = entityIcon(item, entity))"
-         ng-class="{'-with-select': entity.attributes.preset_modes}"
+         ng-class="{'-with-select': entity.attributes.preset_modes, '-with-ring': showSpeedRing(item, entity)}"
       >
          <span class="item-entity--icon mdi" ng-class="_icon"></span>
       </div>
+
+      <svg ng-if="showSpeedRing(item, entity)" class="item-speed-ring" viewBox="0 0 36 36">
+         <circle cx="18" cy="18" r="15.9155"></circle>
+         <circle
+            class="-value"
+            cx="18"
+            cy="18"
+            r="15.9155"
+            ng-attr-stroke-dasharray="{{ entity.attributes.percentage + ' 100' }}"
+         ></circle>
+      </svg>
 
       <div class="item-fan">
          <div
@@ -149,7 +181,7 @@
          </div>
          <div
             class="item-fan--speed -static"
-            ng-if="!entity.attributes.preset_modes && entity.state === 'on' && entity.attributes.percentage != null"
+            ng-if="!entity.attributes.preset_modes && entity.state === 'on' && entity.attributes.percentage != null && !showSpeedRing(item, entity)"
          >
             <span ng-bind="entity.attributes.percentage + '%'"></span>
          </div>
@@ -588,6 +620,10 @@
    </div>
 
    <div ng-if="item.type === TYPES.MEDIA_PLAYER" class="item-entity-container">
+      <div class="media-player--off" ng-if="entity.state === 'off'">
+         <span class="mdi mdi-speaker-off"></span>
+         <span>Off</span>
+      </div>
       <div class="media-player--bars" ng-if="entity.state === 'playing'"><i></i><i></i><i></i></div>
       <div class="media-player-table" ng-class="{'-has-state': _state, '-has-subtitle': _subtitle}">
          <table>
