@@ -4,6 +4,7 @@ import { calculateGridPageRowIndexes, mergeConfigDefaults, mergeTileConfigs, mer
 import { App } from '../app';
 import { TYPES, FEATURES, HEADER_ITEMS, MENU_POSITIONS, CUSTOM_THEMES, GROUP_ALIGNS, TRANSITIONS, MAPBOX_MAP, YANDEX_MAP, DEFAULT_SLIDER_OPTIONS, DEFAULT_LIGHT_SLIDER_OPTIONS, DEFAULT_VOLUME_SLIDER_OPTIONS, DEFAULT_POPUP_HISTORY, DEFAULT_POPUP_IFRAME, DEFAULT_POPUP_DOOR_ENTRY } from '../globals/constants';
 import { debounce, leadZero, supportsFeature, toAbsoluteServerURL } from '../globals/utils';
+import { initSliderBubble } from '../globals/sliderBubble';
 import Noty from '../models/noty';
 
 App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLocale, $filter, amMoment) {
@@ -113,8 +114,8 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    innerHeightToCSS();
    window.addEventListener('resize', debounce(innerHeightToCSS, 250));
 
-   $scope.entityClick = function (page, item, entity) {
-      if (item.action === false) {
+   $scope.entityClick = function (page, item, entity, isConfirmed) {
+      if (item.action === false || item.holdToConfirm && !isConfirmed) {
          return;
       }
 
@@ -126,14 +127,30 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       }
    };
 
+   const MOVING_STATES = ['opening', 'closing', 'locking', 'unlocking'];
+
    // Shows the tile as moving until its state changes, for entities that do not report it themselves.
+   // Without a change the tile shakes, because the action has probably failed.
    function startWaiting (item, entity) {
-      const wait = { state: entity.state };
+      const wait = { state: entity.state, closedPart: getClosedPart(entity) };
 
       item._wait = wait;
+      item._failed = false;
       $timeout(function () {
-         if (item._wait === wait) {
-            item._wait = null;
+         if (item._wait !== wait) {
+            return;
+         }
+
+         item._wait = null;
+
+         // The states may have been replaced in the meantime.
+         const latest = $scope.states[entity.entity_id] || entity;
+
+         if (latest.state === wait.state && getClosedPart(latest) === wait.closedPart) {
+            item._failed = true;
+            $timeout(function () {
+               item._failed = false;
+            }, 2500);
          }
       }, item.waitForChange * 1000);
    }
@@ -141,7 +158,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    $scope.entityLongPress = function ($event, page, item, entity) {
       addGhost([$event.changedPointers[0].clientX, $event.changedPointers[0].clientY]);
 
-      if (item.secondaryAction === false) {
+      if (item.secondaryAction === false || item.holdToConfirm) {
          return;
       }
 
@@ -231,6 +248,113 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       setTimeout(() => overlay.parentNode && overlay.parentNode.removeChild(overlay), 600);
    }
 
+   if (CONFIG.sliderBubble) {
+      initSliderBubble();
+   }
+
+   if (CONFIG.popupFromTile) {
+      let originTimer;
+
+      // Popups are centered on the screen, so this is the middle of the tile seen from their own middle.
+      document.addEventListener('onpointerdown' in window ? 'pointerdown' : 'mousedown', function (event) {
+         const tile = event.target.closest && event.target.closest('.item');
+
+         if (!tile) {
+            return;
+         }
+
+         const { left, top, width, height } = tile.getBoundingClientRect();
+         const x = Math.round(left + width / 2 - window.innerWidth / 2);
+         const y = Math.round(top + height / 2 - window.innerHeight / 2);
+
+         document.body.style.setProperty('--popup-origin', `calc(50% + ${x}px) calc(50% + ${y}px)`);
+         clearTimeout(originTimer);
+         // Popups that Home Assistant opens later do not come from this tile.
+         originTimer = setTimeout(() => document.body.style.removeProperty('--popup-origin'), 2000);
+      }, true);
+   }
+
+   const warnItems = [];
+   let alarmIds = [];
+
+   if (CONFIG.statusGlow) {
+      $scope.pages.forEach(
+         page => (page.groups || []).forEach(
+            group => (group.items || []).forEach(item => item.warnAfter && warnItems.push(item))));
+   }
+
+   // Red while an alarm is triggered, amber while a tile is past its `warnAfter` time.
+   function getGlowClass () {
+      if (alarmIds.some(id => $scope.states[id].state === 'triggered')) {
+         return '-glow-alert';
+      }
+
+      const isOverdue = warnItems.some(function (item) {
+         const entity = typeof item.id === 'object' ? item.id : $scope.states[item.id];
+
+         return entity && $scope.warnProgress(item, entity) === 1;
+      });
+
+      return isOverdue ? '-glow-warn' : null;
+   }
+
+   const WEATHER_EFFECTS = {
+      'rainy': 'rain',
+      'pouring': 'rain',
+      'lightning-rainy': 'rain',
+      'snowy': 'snow',
+      'snowy-rainy': 'snow',
+      'hail': 'snow',
+      'cloudy': 'clouds',
+      'partlycloudy': 'clouds',
+      'fog': 'clouds',
+      'windy': 'clouds',
+      'windy-variant': 'clouds',
+      'lightning': 'clouds',
+      'clear-night': 'stars',
+   };
+
+   $scope.weatherEffect = function () {
+      const weather = $scope.states[CONFIG.weatherBackground];
+
+      return weather && WEATHER_EFFECTS[weather.state] || null;
+   };
+
+   // Background colors by the height of the sun in degrees.
+   const SKY = [
+      [-18, [13, 14, 24]],
+      [-8, [27, 25, 52]],
+      [-2, [66, 38, 62]],
+      [3, [84, 54, 48]],
+      [12, [42, 56, 82]],
+      [40, [32, 62, 98]],
+   ];
+   let isLightTheme = null;
+
+   $scope.skyStyles = function () {
+      const sun = CONFIG.skyBackground && $scope.states['sun.sun'];
+      const elevation = sun && sun.attributes.elevation;
+
+      if (typeof elevation !== 'number') {
+         return null;
+      }
+
+      if (isLightTheme === null) {
+         isLightTheme = +getComputedStyle(document.body).color.match(/\d+/)[0] < 128;
+      }
+
+      const next = SKY.filter(step => step[0] > elevation)[0] || SKY[SKY.length - 1];
+      const previous = SKY.filter(step => step[0] <= elevation).pop() || SKY[0];
+      const part = next === previous ? 0 : (elevation - previous[0]) / (next[0] - previous[0]);
+      const color = previous[1].map(function (value, index) {
+         const mixed = value + (next[1][index] - value) * part;
+
+         return Math.round(isLightTheme ? 200 + mixed * 0.4 : mixed);
+      });
+
+      return { backgroundColor: `rgb(${color.join(',')})` };
+   };
+
    $scope.getBodyClass = function () {
       if (!bodyClass) {
          bodyClass = [];
@@ -260,6 +384,10 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
          if (CONFIG.hideScrollbar) {
             bodyClass.push('-hide-scrollbar');
          }
+
+         if (CONFIG.popupFromTile) {
+            bodyClass.push('-popup-from-tile');
+         }
       }
 
       const scrollClasses = [];
@@ -280,6 +408,12 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
       if (isWaking) {
          scrollClasses.push('-waking');
+      }
+
+      const glowClass = CONFIG.statusGlow && getGlowClass();
+
+      if (glowClass) {
+         scrollClasses.push(glowClass);
       }
 
       return bodyClass.concat(scrollClasses);
@@ -689,6 +823,12 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
             item._classes.push(iconClass);
          }
       }
+      if (item._failed) {
+         item._classes.push('-failed');
+      }
+      if (item.batteryRing && entity.state === 'cleaning') {
+         item._classes.push('-sway');
+      }
       if (item.warnAfter && isOpen(entity)) {
          item._classes.push('-warn');
          if ($scope.warnProgress(item, entity) === 1) {
@@ -796,11 +936,25 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    };
 
    $scope.isMoving = function (item, entity) {
-      if (item._wait && item._wait.state !== entity.state) {
+      const isMovingState = MOVING_STATES.indexOf(entity.state) !== -1;
+
+      if (item._wait && item._wait.state !== entity.state && !isMovingState) {
          item._wait = null;
       }
 
-      return Boolean(item._wait) || ['opening', 'closing', 'locking', 'unlocking'].indexOf(entity.state) !== -1;
+      return Boolean(item._wait) || isMovingState;
+   };
+
+   // The battery percentage for `batteryRing`, which is true or the id of a battery sensor.
+   $scope.batteryLevel = function (item, entity) {
+      if (!item.batteryRing || entity.state === 'unavailable') {
+         return null;
+      }
+
+      const sensor = $scope.states[item.batteryRing];
+      const level = parseFloat(sensor ? sensor.state : entity.attributes.battery_level);
+
+      return isNaN(level) ? null : Math.min(100, Math.max(0, level));
    };
 
    // How far a cover is closed, from 0 to 1. Uses the tilt of covers that have no position.
@@ -2639,6 +2793,8 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       states.forEach(function (state) {
          $scope.states[state.entity_id] = state;
       });
+
+      alarmIds = Object.keys($scope.states).filter(id => id.startsWith('alarm_control_panel.'));
    }
 
    // Weather entities no longer carry a `forecast` attribute (removed in HA 2024.3);

@@ -6,6 +6,7 @@
    hm-recognizer-options="{time: 600}"
    ng-if="(entity = getItemEntity(item)) && !isHidden(item, entity)"
    ng-class="itemClasses(item, entity)"
+   hold-to-confirm
 >
    <div class="item-clickable"></div>
 
@@ -13,6 +14,12 @@
       ng-if="(item.bg || item.bgSuffix) && item.type !== TYPES.MEDIA_PLAYER"
       class="item-background"
       ng-style="itemBgStyles(item, entity)"
+   ></div>
+
+   <div
+      ng-if="item.albumColor && item.type === TYPES.MEDIA_PLAYER"
+      class="item-tint -album"
+      album-color="itemBgStyles(item, entity).backgroundImage"
    ></div>
 
    <div
@@ -40,6 +47,12 @@
       <span class="item-wind--arrow mdi mdi-navigation" ng-style="windArrowStyles(item)"></span>
       <span ng-bind="windName(item)"></span>
    </div>
+
+   <div ng-if="item.showProgress" class="item-overlay">
+      <div class="item-progress" media-progress="entity"></div>
+   </div>
+
+   <div ng-if="item._failed" class="item-tint -failed"></div>
 
    <div ng-if="isMoving(item, entity)" class="item-overlay -moving"></div>
 
@@ -84,9 +97,19 @@
    >
       <div ng-if="item.customHtml" ng-bind-html="itemField('customHtml', item, entity)"></div>
 
-      <div ng-if="!item.customHtml" class="item-entity">
+      <div ng-if="!item.customHtml" class="item-entity" ng-class="{'-in-ring': batteryLevel(item, entity) !== null}">
          <span class="item-entity--icon mdi" ng-class="entityIcon(item, entity)"></span>
       </div>
+
+      <svg
+         ng-if="(_battery = batteryLevel(item, entity)) !== null"
+         class="item-speed-ring -battery"
+         ng-class="{'-low': _battery <= 30, '-empty': _battery <= 15}"
+         viewBox="0 0 36 36"
+      >
+         <circle cx="18" cy="18" r="15.9155"></circle>
+         <circle class="-value" cx="18" cy="18" r="15.9155" ng-attr-stroke-dasharray="{{ _battery + ' 100' }}"></circle>
+      </svg>
    </div>
 
    <div ng-if="item.type === TYPES.DEVICE_TRACKER" class="item-entity-container -below">
@@ -238,6 +261,7 @@
                   ng-on-pointerdown="$event.stopPropagation()"
                   slider-fill
                   ng-change="lightSliderChanged(item, entity, slider, _c)"
+                  data-bubble="{{ getLightSliderValue(slider, _c) }}"
                   step="{{ _c.step }}"
                   ng-min="{{ _c.min }}"
                   ng-max="{{ _c.max }}"
@@ -384,6 +408,7 @@
             ng-model-options="{ getterSetter: true }"
             slider-fill
             ng-change="sliderChanged(item, entity, _c)"
+            data-bubble="{{ getSliderValue(item, entity, _c) }}{{ entityUnit(item, entity) }}"
             ng-on-touchstart="$event.stopPropagation()"
             ng-on-touchmove="$event.stopPropagation()"
             ng-on-pointerdown="$event.stopPropagation()"
@@ -418,6 +443,7 @@
                ng-model="_c.getSetValue"
                ng-model-options="{ getterSetter: true }"
                ng-change="sliderChanged(item, entity, _c)"
+               data-bubble="{{ getSliderValue(item, entity, _c) }}{{ entityUnit(item, entity) }}"
                ng-on-touchstart="$event.stopPropagation()"
                ng-on-touchmove="$event.stopPropagation()"
                ng-on-pointerdown="$event.stopPropagation()"
@@ -711,6 +737,7 @@
                         ng-model-options="{ getterSetter: true }"
                         slider-fill
                         ng-change="volumeChanged(item, entity, _c)"
+                        data-bubble="{{ (_c.value * 100 | number:0) + '%' }}"
                         ng-on-touchstart="$event.stopPropagation()"
                         ng-on-touchmove="$event.stopPropagation()"
                         ng-on-pointerdown="$event.stopPropagation()"

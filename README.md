@@ -96,6 +96,20 @@ var CONFIG = {
     * For Fully Kiosk's own screensaver, enable its JavaScript interface.
     */
    fadeInTiles: true,
+   /* statusGlow: Glow along the edges of the screen, amber while a tile is past its `warnAfter` time and red while
+    * an alarm control panel is triggered (optional, default: false).
+    */
+   statusGlow: true,
+   /* sliderBubble: Show the value above the finger while a slider is dragged (optional, default: false). */
+   sliderBubble: true,
+   /* popupFromTile: Let popups grow out of the tile that was tapped (optional, default: false). */
+   popupFromTile: true,
+   /* weatherBackground: A weather entity, shown as rain, snow, clouds or stars behind the tiles (optional).
+    * This animates all the time, so leave it out on slow devices.
+    */
+   weatherBackground: 'weather.home',
+   /* skyBackground: Color the background by the height of the sun, from the sun.sun entity (optional, default: false). */
+   skyBackground: true,
    /* locale: locale used for date and number formats - available locales: it, de, es, fr, pt, ru, nl, pl, en-gb, en-us (default).
     * The system uses localization files from the package angular-i18n.
     * You can add your own locale, if it is not included already, by adding the corresponding file from the angular-i18n
@@ -306,7 +320,7 @@ Tile Object. [Click here for some real-life examples](TILE_EXAMPLES.md)
   showPosition: true,
   /* waitForChange: After a tap, sweep a light over the tile until the state changes, for at most this many seconds.
    * For tiles with an `action` function. Tiles always do this while Home Assistant reports opening, closing,
-   * locking or unlocking.
+   * locking or unlocking. If nothing has changed by then, the tile shakes and flashes red.
    * (optional)
    */
   waitForChange: 20,
@@ -339,6 +353,24 @@ Tile Object. [Click here for some real-life examples](TILE_EXAMPLES.md)
    * (optional) (default=false)
    */
   speedRing: true,
+  /* batteryRing: Show the battery of a VACUUM as a ring around its icon, and move the icon while it is cleaning.
+   * Use the id of a battery sensor, or true for vacuums with a `battery_level` attribute.
+   * (optional)
+   */
+  batteryRing: 'sensor.vacuum_battery',
+  /* holdToConfirm: Only run the action of the tile when it is held until a ring is full. Replaces `secondaryAction`.
+   * (optional) (default=false)
+   */
+  holdToConfirm: true,
+  /* showProgress: Show how much of the track has played as a line at the bottom of a MEDIA_PLAYER tile
+   * (optional) (default=false)
+   */
+  showProgress: true,
+  /* albumColor: Color a MEDIA_PLAYER tile after the album art of its `bg` or `bgSuffix`. The art has to come from
+   * the same server as TileBoard, or from one that allows it with CORS headers.
+   * (optional) (default=false)
+   */
+  albumColor: true,
   /* states: Map a state from HomeAssistant to a different value for TileBoard to display.
    * (optional)
    */
