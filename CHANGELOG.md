@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.17.0](https://github.com/resoai/TileBoard/compare/v2.16.0...v2.17.0) (2026-12-24)
+
+
+### Features
+
+* add hold to confirm, status glow, album colors and live backgrounds ([3e3f43b](https://github.com/resoai/TileBoard/commit/3e3f43b03b17d7c035ad0a1950d1e71247acee94))
+
+
+### Bug Fixes
+
+* read album colors when the board is opened at another address of the server ([a9505e0](https://github.com/resoai/TileBoard/commit/a9505e09c973f31b3eedaac3aa719c8b2e37ff12))
+
 ## [2.16.0](https://github.com/resoai/TileBoard/compare/v2.15.0...v2.16.0) (2026-12-24)
 
 
