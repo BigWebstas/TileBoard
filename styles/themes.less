@@ -920,6 +920,7 @@
   --ha-tile-good: rgb(24, 66, 42);
   --ha-good: rgb(129, 201, 149);
   --ha-alert: rgb(242, 184, 181);
+  --ha-tile-overdue: rgb(105, 34, 30);
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
   --ha-radius: 28px;
   --ha-border-width: 1px;
@@ -986,6 +987,10 @@
       color: var(--ha-text-secondary);
       font-size: 1.2em;
       font-weight: 500;
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
     }
 
     &-subtitle {
@@ -1050,6 +1055,28 @@
 
       .item-entity--icon {
         color: var(--ha-warning);
+      }
+    }
+
+    // Opt-in with `warnAfter`: amber while open, turning red over time.
+    &.-warn {
+      background: var(--ha-tile-warning) !important;
+
+      .item-entity--icon {
+        color: var(--ha-warning);
+      }
+
+      &.-overdue .item-entity--icon {
+        color: var(--ha-alert);
+      }
+    }
+
+    // Opt-in with `lightColor`: the tint comes from the light itself.
+    &.-light-color {
+      background: var(--ha-card) !important;
+
+      .item-entity--icon {
+        color: var(--ha-text);
       }
     }
 

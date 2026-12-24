@@ -119,9 +119,24 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       }
 
       if (typeof item.action === 'function') {
+         if (item.waitForChange) {
+            startWaiting(item, entity);
+         }
          return callFunction(item.action, [item, entity]);
       }
    };
+
+   // Shows the tile as moving until its state changes, for entities that do not report it themselves.
+   function startWaiting (item, entity) {
+      const wait = { state: entity.state };
+
+      item._wait = wait;
+      $timeout(function () {
+         if (item._wait === wait) {
+            item._wait = null;
+         }
+      }, item.waitForChange * 1000);
+   }
 
    $scope.entityLongPress = function ($event, page, item, entity) {
       addGhost([$event.changedPointers[0].clientX, $event.changedPointers[0].clientY]);
@@ -164,8 +179,11 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       return start <= end ? now >= start && now < end : now >= start || now < end;
    }
 
-   if (CONFIG.nightMode && CONFIG.nightMode !== 'sun') {
-      // Nothing else may update the view at the start or end time.
+   const hasOpenWarnings = CONFIG.pages.some(
+      page => (page.groups || []).some(group => (group.items || []).some(item => item.warnAfter)));
+
+   if (hasOpenWarnings || CONFIG.nightMode && CONFIG.nightMode !== 'sun') {
+      // Nothing else may update the view when only the time has changed.
       setInterval(updateView, 30 * 1000);
    }
 
@@ -612,10 +630,25 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
          }
       }
       if (item.flashOnChange) {
-         const flashClass = getFlashClass(item, $scope.entityValue(item, entity));
+         const flashClass = getChangeClass(item, 'flash', $scope.entityValue(item, entity));
          if (flashClass) {
             item._classes.push(flashClass);
          }
+      }
+      if (item.icons) {
+         const iconClass = getChangeClass(item, 'icon', entity.state);
+         if (iconClass) {
+            item._classes.push(iconClass);
+         }
+      }
+      if (item.warnAfter && isOpen(entity)) {
+         item._classes.push('-warn');
+         if ($scope.warnProgress(item, entity) === 1) {
+            item._classes.push('-overdue');
+         }
+      }
+      if (item.lightColor && entity.state === 'on') {
+         item._classes.push('-light-color');
       }
       if ($scope.selectOpened(item)) {
          item._classes.push('-top-entity');
@@ -641,17 +674,84 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    }
 
    // Two alternating classes with the same animation, so that it restarts on every change.
-   function getFlashClass (item, value) {
-      if (!('_flashValue' in item)) {
-         item._flashValue = value;
-      } else if (item._flashValue !== value) {
-         item._flashValue = value;
-         item._flashClass = item._flashClass === '-flash-a' ? '-flash-b' : '-flash-a';
-         item._flashTime = Date.now();
+   function getChangeClass (item, name, value) {
+      const key = '_' + name + 'Change';
+      const change = item[key];
+
+      if (!change) {
+         item[key] = { value: value, className: null, time: 0 };
+         return null;
       }
 
-      return Date.now() - item._flashTime < 1000 ? item._flashClass : null;
+      if (change.value !== value) {
+         change.value = value;
+         change.className = change.className === `-${name}-a` ? `-${name}-b` : `-${name}-a`;
+         change.time = Date.now();
+      }
+
+      return Date.now() - change.time < 1000 ? change.className : null;
    }
+
+   function isOpen (entity) {
+      return ['on', 'open', 'unlocked'].indexOf(entity.state) !== -1;
+   }
+
+   // How much of the `warnAfter` minutes has passed since the entity was opened, from 0 to 1.
+   $scope.warnProgress = function (item, entity) {
+      if (!item.warnAfter || !isOpen(entity)) {
+         return 0;
+      }
+
+      const minutes = (Date.now() - new Date(entity.last_changed).getTime()) / 60000;
+
+      // In steps, so that the tile is not repainted on every update.
+      return Math.round(Math.min(1, Math.max(0, minutes / item.warnAfter || 0)) * 20) / 20;
+   };
+
+   $scope.isMoving = function (item, entity) {
+      if (item._wait && item._wait.state !== entity.state) {
+         item._wait = null;
+      }
+
+      return Boolean(item._wait) || ['opening', 'closing', 'locking', 'unlocking'].indexOf(entity.state) !== -1;
+   };
+
+   // How far a cover is closed, from 0 to 1. Uses the tilt of covers that have no position.
+   function getClosedPart (entity) {
+      const attributes = entity.attributes || {};
+
+      if (typeof attributes.current_position === 'number') {
+         return 1 - attributes.current_position / 100;
+      }
+
+      const tilt = attributes.current_tilt_position;
+
+      if (typeof tilt !== 'number') {
+         return null;
+      }
+
+      // Slats can be closed at both ends and open in between.
+      const open = typeof attributes.open_tilt_position === 'number' ? attributes.open_tilt_position : 100;
+
+      return tilt <= open ? (open - tilt) / (open || 1) : (tilt - open) / (100 - open);
+   }
+
+   $scope.coverFillStyles = function (item, entity) {
+      const closed = getClosedPart(entity);
+
+      return { transform: `scaleY(${closed === null ? 0 : Math.min(1, Math.max(0, closed))})` };
+   };
+
+   $scope.lightColorStyles = function (entity) {
+      const { rgb_color: rgb, brightness } = entity.attributes;
+      const level = typeof brightness === 'number' ? brightness / 255 : 1;
+
+      return {
+         // Warm white for lights that do not report a color.
+         backgroundColor: `rgb(${(rgb || [255, 197, 120]).join(',')})`,
+         opacity: Math.round((0.12 + 0.33 * level) * 100) / 100,
+      };
+   };
 
    $scope.entityState = function (item, entity) {
       if (item.state === false) {

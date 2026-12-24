@@ -11,6 +11,18 @@
 
    <div ng-if="item.bg || item.bgSuffix" class="item-background" ng-style="itemBgStyles(item, entity)"></div>
 
+   <div ng-if="item.lightColor && entity.state === 'on'" class="item-tint" ng-style="lightColorStyles(entity)"></div>
+
+   <div ng-if="item.warnAfter" class="item-tint -warn-level" ng-style="{opacity: warnProgress(item, entity)}"></div>
+
+   <div ng-if="item.showPosition" class="item-overlay">
+      <div class="item-cover-fill" ng-style="coverFillStyles(item, entity)"></div>
+   </div>
+
+   <div ng-if="item.trend" class="item-overlay" trend="entity.entity_id"></div>
+
+   <div ng-if="isMoving(item, entity)" class="item-overlay -moving"></div>
+
    <div class="item-title" ng-bind="_title" ng-if="(_title = entityTitle(item, entity))"></div>
 
    <div class="item-subtitle" ng-bind="_subtitle" ng-if="(_subtitle = entitySubtitle(item, entity))"></div>

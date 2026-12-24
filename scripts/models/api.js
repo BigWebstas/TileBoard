@@ -198,7 +198,7 @@ App.provider('Api', function () {
             });
       };
 
-      $Api.prototype.getHistory = function (startDate, filterEntityId, endDate) {
+      $Api.prototype.getHistory = function (startDate, filterEntityId, endDate, statesOnly) {
          const request = {
             type: 'GET',
             url: '/api/history/period',
@@ -214,6 +214,9 @@ App.provider('Api', function () {
          if (filterEntityId) {
             const entityIds = filterEntityId instanceof Array ? filterEntityId.join(',') : filterEntityId;
             request.url += '&filter_entity_id=' + entityIds;
+         }
+         if (statesOnly) {
+            request.url += '&minimal_response&no_attributes';
          }
          return this.rest(request);
       };

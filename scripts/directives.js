@@ -11,6 +11,7 @@ import ngMin from './directives/ngMin';
 import onScroll from './directives/onScroll';
 import sliderFill from './directives/sliderFill';
 import tile from './directives/tile';
+import trend from './directives/trend';
 
 App.directive('camera', camera);
 App.directive('chart', chart);
@@ -24,3 +25,4 @@ App.directive('ngMin', ngMin);
 App.directive('onScroll', onScroll);
 App.directive('sliderFill', sliderFill);
 App.directive('tile', tile);
+App.directive('trend', trend);

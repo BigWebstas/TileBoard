@@ -289,6 +289,29 @@ Tile Object. [Click here for some real-life examples](TILE_EXAMPLES.md)
    * (optional)
    */
   thresholds: [{from: 0, color: 'blue'}, {from: 65, color: 'green'}, {from: 78, color: 'amber'}, {from: 85, color: 'red'}],
+  /* warnAfter: Amber while the entity is open, on or unlocked, turning red over this many minutes.
+   * The amber color needs a Google or Home Assistant theme.
+   * (optional)
+   */
+  warnAfter: 10,
+  /* showPosition: Fill the tile from the top by how far a cover is closed. Uses the tilt of covers without a position.
+   * (optional) (default=false)
+   */
+  showPosition: true,
+  /* waitForChange: After a tap, sweep a light over the tile until the state changes, for at most this many seconds.
+   * For tiles with an `action` function. Tiles always do this while Home Assistant reports opening, closing,
+   * locking or unlocking.
+   * (optional)
+   */
+  waitForChange: 20,
+  /* lightColor: Tint the tile with the color and brightness of a light that is on
+   * (optional) (default=false)
+   */
+  lightColor: true,
+  /* trend: Draw the last 24 hours of a numeric sensor as a faint line, refreshed every 10 minutes
+   * (optional) (default=false)
+   */
+  trend: true,
   /* states: Map a state from HomeAssistant to a different value for TileBoard to display.
    * (optional)
    */

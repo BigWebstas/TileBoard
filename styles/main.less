@@ -889,10 +889,73 @@ body {
       border-radius: 50%;
       background: rgba(128, 128, 128, 0.2);
 
+      // Above the title, which uses the full width.
+      &.-bottom-right {
+         bottom: 20px;
+      }
+
       &.-center-right {
-         bottom: 48px;
+         bottom: 62px;
       }
    }
+}
+
+// Layers between the background and the content of a tile.
+.item-tint,
+.item-overlay {
+   position: absolute;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   left: 0;
+   border-radius: inherit;
+   overflow: hidden;
+   pointer-events: none;
+}
+
+.item-tint {
+   transition: opacity 1s linear, background-color 0.5s ease;
+
+   &.-warn-level {
+      background: var(--ha-tile-overdue, rgb(150, 40, 34));
+   }
+}
+
+.item-cover-fill {
+   height: 100%;
+   background: var(--ha-cover-fill, rgba(128, 128, 128, 0.25));
+   transform-origin: top;
+   transition: transform 0.8s ease-in-out;
+}
+
+.item-trend {
+   position: absolute;
+   bottom: 0;
+   left: 0;
+   width: 100%;
+   height: 45%;
+   opacity: 0.35;
+
+   path {
+      fill: none;
+      stroke: var(--ha-primary, currentColor);
+      stroke-width: 2px;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+   }
+}
+
+// Shown while a cover or lock is moving.
+.item-overlay.-moving::before {
+   content: '';
+   position: absolute;
+   top: 0;
+   bottom: 0;
+   left: 0;
+   width: 100%;
+   background: linear-gradient(100deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0) 80%);
+   transform: translateX(-100%);
+   animation: shimmer 1.6s ease-in-out infinite;
 }
 
 .item-title {
@@ -2661,6 +2724,35 @@ input[type="range"]::-moz-range-thumb {
    animation: flashB 0.8s ease-out;
 }
 
+@keyframes shimmer {
+   100% {
+      transform: translateX(100%);
+   }
+}
+
+// Plays when the state of a tile with `icons` changes.
+@keyframes iconA {
+   0% {
+      opacity: 0;
+      transform: scaleX(0);
+   }
+}
+
+@keyframes iconB {
+   0% {
+      opacity: 0;
+      transform: scaleX(0);
+   }
+}
+
+.item.-icon-a:not(.-spin-icon) .item-entity--icon::before {
+   animation: iconA 0.4s ease-out;
+}
+
+.item.-icon-b:not(.-spin-icon) .item-entity--icon::before {
+   animation: iconB 0.4s ease-out;
+}
+
 // Opt-in with `nightMode` in the config. Lies over the board and popups, but not the screensaver.
 body.-night::after {
    content: '';
@@ -2728,6 +2820,9 @@ body.-night::after {
    .datetime-popup-container,
    .connection-lost,
    .media-player--bars i,
+   .item-overlay.-moving::before,
+   .item.-icon-a .item-entity--icon::before,
+   .item.-icon-b .item-entity--icon::before,
    .item.-flash-a .item-entity--value,
    .item.-flash-b .item-entity--value,
    .item.-spin-icon .item-entity--icon::before {
