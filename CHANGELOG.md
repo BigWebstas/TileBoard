@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.14.0](https://github.com/resoai/TileBoard/compare/v2.13.0...v2.14.0) (2026-12-24)
+
+
+### Features
+
+* add optional spinning icon for tiles that are on ([88bc5a1](https://github.com/resoai/TileBoard/commit/88bc5a10d0d472e51f6fa163adfd5081714a1671))
+
+
+### Bug Fixes
+
+* add 10-minute timer to reconnect if WebSocket is disconnected or unready ([1736250](https://github.com/resoai/TileBoard/commit/17362502fd2bb419b996b9b78504454d93e735d5))
+* resync states periodically and on tab visibility to heal stale tiles ([4f606bd](https://github.com/resoai/TileBoard/commit/4f606bd07e0316ba2150833550ccf50fbd34f7d3))
+
 ## [2.13.0](https://github.com/resoai/TileBoard/compare/v2.12.0...v2.13.0) (2026-10-08)
 
 
