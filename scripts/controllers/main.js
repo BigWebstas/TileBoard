@@ -562,6 +562,9 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       if (item.loading) {
          item._classes.push('-loading');
       }
+      if (item.spinIcon && entity.state === 'on') {
+         item._classes.push('-spin-icon');
+      }
       if ($scope.selectOpened(item)) {
          item._classes.push('-top-entity');
       }

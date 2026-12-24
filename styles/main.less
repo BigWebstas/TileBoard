@@ -2611,6 +2611,17 @@ input[type="range"]::-moz-range-thumb {
    }
 }
 
+@keyframes spin {
+   100% {
+      transform: rotate(360deg);
+   }
+}
+
+// Opt-in with `spinIcon: true` on a tile.
+.item.-spin-icon .item-entity--icon::before {
+   animation: spin 2.5s linear infinite;
+}
+
 @keyframes tilePulse {
    50% {
       opacity: 0.55;
@@ -2642,7 +2653,8 @@ input[type="range"]::-moz-range-thumb {
    .alarm-popup-container,
    .datetime-popup-overlay,
    .datetime-popup-container,
-   .connection-lost {
+   .connection-lost,
+   .item.-spin-icon .item-entity--icon::before {
       animation: none;
    }
 }
