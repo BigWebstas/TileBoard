@@ -9,6 +9,7 @@ import iframeTile from './directives/iframeTile';
 import ngMax from './directives/ngMax';
 import ngMin from './directives/ngMin';
 import onScroll from './directives/onScroll';
+import sliderFill from './directives/sliderFill';
 import tile from './directives/tile';
 
 App.directive('camera', camera);
@@ -21,4 +22,5 @@ App.directive('iframeTile', iframeTile);
 App.directive('ngMax', ngMax);
 App.directive('ngMin', ngMin);
 App.directive('onScroll', onScroll);
+App.directive('sliderFill', sliderFill);
 App.directive('tile', tile);

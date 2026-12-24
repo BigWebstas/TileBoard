@@ -2638,6 +2638,57 @@ input[type="range"]::-moz-range-thumb {
    animation-duration: 0.9s;
 }
 
+// Opt-in with `flashOnChange: true` on a tile.
+@keyframes flashA {
+   0% {
+      color: var(--ha-primary, #fff);
+      transform: scale(1.15);
+   }
+}
+
+@keyframes flashB {
+   0% {
+      color: var(--ha-primary, #fff);
+      transform: scale(1.15);
+   }
+}
+
+.item.-flash-a .item-entity--value {
+   animation: flashA 0.8s ease-out;
+}
+
+.item.-flash-b .item-entity--value {
+   animation: flashB 0.8s ease-out;
+}
+
+// Opt-in with `nightMode` in the config. Lies over the board and popups, but not the screensaver.
+body.-night::after {
+   content: '';
+   position: fixed;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   left: 0;
+   z-index: 45;
+   background: rgba(0, 0, 0, 0.45);
+   pointer-events: none;
+   animation: fadeIn 1.5s ease-out;
+}
+
+// Only shown by themes that style it.
+.media-player--bars {
+   display: none;
+}
+
+@keyframes mediaBar {
+   0% {
+      transform: scaleY(0.25);
+   }
+   100% {
+      transform: scaleY(1);
+   }
+}
+
 @keyframes alertPulse {
    50% {
       opacity: 0.6;
@@ -2676,6 +2727,9 @@ input[type="range"]::-moz-range-thumb {
    .datetime-popup-overlay,
    .datetime-popup-container,
    .connection-lost,
+   .media-player--bars i,
+   .item.-flash-a .item-entity--value,
+   .item.-flash-b .item-entity--value,
    .item.-spin-icon .item-entity--icon::before {
       animation: none;
    }

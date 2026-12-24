@@ -139,6 +139,36 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       }
    };
 
+   // CONFIG.nightMode is 'sun' (follows sun.sun) or { start: '22:00', end: '07:00' }.
+   function isNight () {
+      const nightMode = CONFIG.nightMode;
+
+      if (!nightMode) {
+         return false;
+      }
+
+      if (nightMode === 'sun') {
+         const sun = $scope.states['sun.sun'];
+         return Boolean(sun) && sun.state === 'below_horizon';
+      }
+
+      const toMinutes = function (time) {
+         const [hours, minutes] = time.split(':');
+         return hours * 60 + +minutes;
+      };
+      const date = new Date();
+      const now = date.getHours() * 60 + date.getMinutes();
+      const start = toMinutes(nightMode.start);
+      const end = toMinutes(nightMode.end);
+
+      return start <= end ? now >= start && now < end : now >= start || now < end;
+   }
+
+   if (CONFIG.nightMode && CONFIG.nightMode !== 'sun') {
+      // Nothing else may update the view at the start or end time.
+      setInterval(updateView, 30 * 1000);
+   }
+
    $scope.getBodyClass = function () {
       if (!bodyClass) {
          bodyClass = [];
@@ -180,6 +210,10 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
          if (activePage.scrolledVertically) {
             scrollClasses.push('-scrolled-vertically');
          }
+      }
+
+      if (isNight()) {
+         scrollClasses.push('-night');
       }
 
       return bodyClass.concat(scrollClasses);
@@ -571,6 +605,18 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
             item._classes.push('-spin-' + Math.min(5, Math.max(1, Math.ceil(percentage / 20))));
          }
       }
+      if (item.thresholds) {
+         const color = getThresholdColor(item.thresholds, parseFloat(entity.state));
+         if (color) {
+            item._classes.push('-color-' + color);
+         }
+      }
+      if (item.flashOnChange) {
+         const flashClass = getFlashClass(item, $scope.entityValue(item, entity));
+         if (flashClass) {
+            item._classes.push(flashClass);
+         }
+      }
       if ($scope.selectOpened(item)) {
          item._classes.push('-top-entity');
       }
@@ -580,6 +626,32 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
       return item._classes;
    };
+
+   // The color of the highest threshold that the value has reached.
+   function getThresholdColor (thresholds, value) {
+      let match = null;
+
+      thresholds.forEach(function (threshold) {
+         if (value >= threshold.from && (!match || threshold.from >= match.from)) {
+            match = threshold;
+         }
+      });
+
+      return match && match.color;
+   }
+
+   // Two alternating classes with the same animation, so that it restarts on every change.
+   function getFlashClass (item, value) {
+      if (!('_flashValue' in item)) {
+         item._flashValue = value;
+      } else if (item._flashValue !== value) {
+         item._flashValue = value;
+         item._flashClass = item._flashClass === '-flash-a' ? '-flash-b' : '-flash-a';
+         item._flashTime = Date.now();
+      }
+
+      return Date.now() - item._flashTime < 1000 ? item._flashClass : null;
+   }
 
    $scope.entityState = function (item, entity) {
       if (item.state === false) {

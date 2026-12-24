@@ -85,6 +85,11 @@ var CONFIG = {
     * a reconnect will be attempted. If not included in the config file, setting defaults to true.
     */
    pingConnection: true,
+   /* nightMode: Dims the board at night (optional). Use 'sun' to follow the sun.sun entity,
+    * or an object with a start and end time.
+    */
+   nightMode: 'sun',
+   nightMode: {start: '22:00', end: '07:00'},
    /* locale: locale used for date and number formats - available locales: it, de, es, fr, pt, ru, nl, pl, en-gb, en-us (default).
     * The system uses localization files from the package angular-i18n.
     * You can add your own locale, if it is not included already, by adding the corresponding file from the angular-i18n
@@ -271,6 +276,19 @@ Tile Object. [Click here for some real-life examples](TILE_EXAMPLES.md)
    * (optional) (default=1)
    */
   height: 2,
+  /* spinIcon: Spin the icon while the entity is on, faster at higher fan speeds
+   * (optional) (default=false)
+   */
+  spinIcon: true,
+  /* flashOnChange: Briefly highlight the value when it changes (tiles that show a value, e.g. SENSOR)
+   * (optional) (default=false)
+   */
+  flashOnChange: true,
+  /* thresholds: Color the tile by its numeric state. The highest `from` that was reached is used.
+   * Colors: blue, green, amber and red. Needs a Google or Home Assistant theme.
+   * (optional)
+   */
+  thresholds: [{from: 0, color: 'blue'}, {from: 65, color: 'green'}, {from: 78, color: 'amber'}, {from: 85, color: 'red'}],
   /* states: Map a state from HomeAssistant to a different value for TileBoard to display.
    * (optional)
    */

@@ -863,6 +863,8 @@
   --ha-tile-warning: var(--ha-card);
   --ha-tile-alert: var(--ha-card);
   --ha-warning: #ffc107;
+  --ha-tile-good: var(--ha-card);
+  --ha-good: #43a047;
   --ha-alert: #db4437;
   --ha-popup-overlay: rgba(0, 0, 0, 0.5);
   --ha-radius: 12px;
@@ -882,6 +884,8 @@
   --ha-tile-warning: var(--ha-card);
   --ha-tile-alert: var(--ha-card);
   --ha-warning: #ffc107;
+  --ha-tile-good: var(--ha-card);
+  --ha-good: #43a047;
   --ha-alert: #db4437;
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
   --ha-radius: 12px;
@@ -913,6 +917,8 @@
   --ha-tile-warning: rgb(84, 62, 14);
   --ha-tile-alert: rgb(105, 34, 30);
   --ha-warning: rgb(253, 214, 99);
+  --ha-tile-good: rgb(24, 66, 42);
+  --ha-good: rgb(129, 201, 149);
   --ha-alert: rgb(242, 184, 181);
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
   --ha-radius: 28px;
@@ -922,6 +928,13 @@
 .-theme-google,
 .-theme-google-dark {
   .ha-theme-google-dark();
+
+  // Muted fills; the dimming itself comes from main.less.
+  &.-night {
+    --ha-tile-active: rgb(36, 51, 70);
+    --ha-tile-warning: rgb(64, 53, 28);
+    --ha-tile-good: rgb(33, 52, 41);
+  }
 }
 
 .-theme-home-assistant,
@@ -1081,6 +1094,28 @@
       }
     }
 
+    .threshold(@name, @tile, @color) {
+      &.-color-@{name} {
+        background: @tile !important;
+
+        .item-entity--icon,
+        .item-entity--value,
+        .item-entity--unit {
+          color: @color;
+        }
+      }
+    }
+    .threshold(blue, var(--ha-tile-active), var(--ha-primary));
+    .threshold(green, var(--ha-tile-good), var(--ha-good));
+    .threshold(amber, var(--ha-tile-warning), var(--ha-warning));
+    .threshold(red, var(--ha-tile-alert), var(--ha-alert));
+
+    // Album art, dimmed so that the text and buttons stay readable.
+    &.-media_player .item-background {
+      border-radius: inherit;
+      opacity: 0.35;
+    }
+
     &.-unavailable {
       opacity: 0.6;
       border: 2px dashed var(--ha-text-secondary);
@@ -1139,8 +1174,37 @@
     color: var(--ha-text-secondary);
   }
 
+  .media-player--bars {
+    display: block;
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    width: 22px;
+    height: 16px;
+    margin-left: -11px;
+
+    i {
+      float: left;
+      width: 4px;
+      height: 100%;
+      margin: 0 1.5px;
+      border-radius: 2px;
+      background: var(--ha-primary);
+      transform-origin: bottom;
+      animation: mediaBar 0.7s ease-in-out infinite alternate;
+
+      &:nth-child(2) {
+        animation-duration: 0.5s;
+      }
+
+      &:nth-child(3) {
+        animation-duration: 0.9s;
+      }
+    }
+  }
+
   input[type=range]::-webkit-slider-runnable-track {
-    background: var(--ha-divider);
+    background: linear-gradient(to right, var(--ha-primary) var(--slider-fill, 0%), var(--ha-divider) var(--slider-fill, 0%));
     border-radius: 4px;
   }
   input[type=range]::-moz-range-track {
@@ -1154,6 +1218,34 @@
   input[type=range]::-moz-range-thumb {
     background: var(--ha-primary);
     border-radius: 50%;
+  }
+  input[type=range]::-moz-range-progress {
+    background: var(--ha-primary);
+    border-radius: 4px;
+  }
+
+  // The large sliders fill the track with the shadow of their thumb.
+  .slider-inner .range-holder input[type=range] {
+    background: var(--ha-divider);
+    border-radius: 14px;
+
+    &::-webkit-slider-runnable-track {
+      background: var(--ha-divider);
+    }
+    &::-moz-range-track {
+      background: var(--ha-divider);
+    }
+    .thumb() {
+      background: var(--ha-primary);
+      border-color: var(--ha-primary) !important;
+      box-shadow: -350px 0 0 350px var(--ha-primary), inset 0 0 0 80px var(--ha-card);
+    }
+    &::-webkit-slider-thumb {
+      .thumb();
+    }
+    &::-moz-range-thumb {
+      .thumb();
+    }
   }
 
   .popup {
