@@ -564,6 +564,12 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       }
       if (item.spinIcon && entity.state === 'on') {
          item._classes.push('-spin-icon');
+
+         const percentage = entity.attributes.percentage;
+         if (typeof percentage === 'number') {
+            // Five steps, from -spin-1 (slowest) to -spin-5.
+            item._classes.push('-spin-' + Math.min(5, Math.max(1, Math.ceil(percentage / 20))));
+         }
       }
       if ($scope.selectOpened(item)) {
          item._classes.push('-top-entity');

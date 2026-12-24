@@ -1043,14 +1043,59 @@
     &.-triggered,
     &.-jammed {
       background: var(--ha-tile-alert) !important;
+      animation: alertPulse 2s ease-in-out infinite;
 
       .item-entity--icon {
         color: var(--ha-alert);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    &.-vacuum {
+      &.-cleaning,
+      &.-returning {
+        background: var(--ha-tile-active) !important;
+
+        .item-entity--icon {
+          color: var(--ha-active);
+        }
+      }
+
+      &.-paused {
+        background: var(--ha-tile-warning) !important;
+
+        .item-entity--icon {
+          color: var(--ha-warning);
+        }
+      }
+
+      &.-error {
+        background: var(--ha-tile-alert) !important;
+
+        .item-entity--icon {
+          color: var(--ha-alert);
+        }
       }
     }
 
     &.-unavailable {
       opacity: 0.6;
+      border: 2px dashed var(--ha-text-secondary);
+
+      // mdi-wifi-off
+      &::after {
+        content: '\F05AA';
+        font: normal 20px/1 'Material Design Icons';
+        position: absolute;
+        top: 10px;
+        left: 12px;
+        z-index: 3;
+        color: var(--ha-text);
+        pointer-events: none;
+      }
     }
 
     // Tiles that draw their own picture keep a dark base and light text, like HA's picture cards.

@@ -216,7 +216,7 @@ Allows you to toggle a fan on and off, as well as step its speed up and down (+/
    type: TYPES.FAN,
    title: 'Ceiling fan',
    id: 'fan.living_room_fan',
-   spinIcon: true, // Optional. Spins the icon while the entity is on (default: false). Works on any tile with an icon.
+   spinIcon: true, // Optional. Spins the icon while the entity is on (default: false), faster at higher fan speeds. Works on any tile with an icon.
 }
 ```
 

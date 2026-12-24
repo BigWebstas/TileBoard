@@ -2622,6 +2622,28 @@ input[type="range"]::-moz-range-thumb {
    animation: spin 2.5s linear infinite;
 }
 
+.item.-spin-1 .item-entity--icon::before {
+   animation-duration: 5s;
+}
+
+.item.-spin-2 .item-entity--icon::before {
+   animation-duration: 3.5s;
+}
+
+.item.-spin-4 .item-entity--icon::before {
+   animation-duration: 1.6s;
+}
+
+.item.-spin-5 .item-entity--icon::before {
+   animation-duration: 0.9s;
+}
+
+@keyframes alertPulse {
+   50% {
+      opacity: 0.6;
+   }
+}
+
 @keyframes tilePulse {
    50% {
       opacity: 0.55;
