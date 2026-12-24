@@ -859,6 +859,11 @@
   --ha-divider: #e0e0e0;
   --ha-icon: #44739e;
   --ha-active: #ffc107;
+  --ha-tile-active: var(--ha-card);
+  --ha-tile-warning: var(--ha-card);
+  --ha-tile-alert: var(--ha-card);
+  --ha-warning: #ffc107;
+  --ha-alert: #db4437;
   --ha-popup-overlay: rgba(0, 0, 0, 0.5);
   --ha-radius: 12px;
   --ha-border-width: 1px;
@@ -873,6 +878,11 @@
   --ha-divider: rgba(225, 225, 225, 0.12);
   --ha-icon: #44739e;
   --ha-active: #ffc107;
+  --ha-tile-active: var(--ha-card);
+  --ha-tile-warning: var(--ha-card);
+  --ha-tile-alert: var(--ha-card);
+  --ha-warning: #ffc107;
+  --ha-alert: #db4437;
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
   --ha-radius: 12px;
   --ha-border-width: 1px;
@@ -899,6 +909,11 @@
   --ha-divider: rgb(68, 71, 70);
   --ha-icon: rgb(169, 177, 188);
   --ha-active: rgb(168, 199, 250);
+  --ha-tile-active: rgb(31, 63, 102);
+  --ha-tile-warning: rgb(84, 62, 14);
+  --ha-tile-alert: rgb(105, 34, 30);
+  --ha-warning: rgb(253, 214, 99);
+  --ha-alert: rgb(242, 184, 181);
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
   --ha-radius: 28px;
   --ha-border-width: 1px;
@@ -950,6 +965,8 @@
     border-radius: var(--ha-radius);
     box-shadow: none;
     box-sizing: border-box;
+    // Overrides the per-type transitions of the default look.
+    transition: background-color 0.2s ease, transform 0.12s ease-out !important;
 
     &-state {
       background: transparent;
@@ -968,16 +985,43 @@
 
     &.-clickable:active {
       margin: 0;
-      box-shadow: inset 0 0 0 2px var(--ha-primary);
+      border: var(--ha-border-width) solid var(--ha-divider);
+    }
+
+    &.-clickable,
+    &.-switch,
+    &.-input_boolean,
+    &.-light,
+    &.-fan,
+    &.-lock,
+    &.-script,
+    &.-automation,
+    &.-scene,
+    &.-popup {
+      &:active:not(.-item-non-clickable) {
+        transform: scale(0.96);
+      }
+    }
+
+    // Waiting for Home Assistant. Quick replies arrive before the delay ends.
+    &.-loading {
+      animation: tilePulse 1.2s ease-in-out 0.3s infinite;
     }
 
     .item-entity--icon {
       color: var(--ha-icon);
+      transition: color 0.2s ease;
     }
 
     &.-on,
     &.-open,
-    &.-unlocked,
+    &.-heat,
+    &.-playing {
+      background: var(--ha-tile-active) !important;
+    }
+
+    &.-on,
+    &.-open,
     &.-heat {
       .item-entity--icon {
         color: var(--ha-active);
@@ -988,8 +1032,21 @@
       color: var(--ha-primary);
     }
 
-    &.-triggered .item-entity--icon {
-      color: #db4437;
+    &.-unlocked {
+      background: var(--ha-tile-warning) !important;
+
+      .item-entity--icon {
+        color: var(--ha-warning);
+      }
+    }
+
+    &.-triggered,
+    &.-jammed {
+      background: var(--ha-tile-alert) !important;
+
+      .item-entity--icon {
+        color: var(--ha-alert);
+      }
     }
 
     &.-unavailable {

@@ -2598,6 +2598,55 @@ input[type="range"]::-moz-range-thumb {
    }
 }
 
+@keyframes fadeIn {
+   0% {
+      opacity: 0;
+   }
+}
+
+@keyframes popupIn {
+   0% {
+      opacity: 0;
+      transform: scale(0.95);
+   }
+}
+
+@keyframes tilePulse {
+   50% {
+      opacity: 0.55;
+   }
+}
+
+// Only opacity and transform are animated, which stays smooth on old tablets.
+.popup,
+.camera-popup,
+.alarm-popup-overlay,
+.datetime-popup-overlay,
+.connection-lost {
+   animation: fadeIn 0.15s ease-out;
+}
+
+.popup-container,
+.camera-popup-container,
+.alarm-popup-container,
+.datetime-popup-container {
+   animation: popupIn 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+   .popup,
+   .popup-container,
+   .camera-popup,
+   .camera-popup-container,
+   .alarm-popup-overlay,
+   .alarm-popup-container,
+   .datetime-popup-overlay,
+   .datetime-popup-container,
+   .connection-lost {
+      animation: none;
+   }
+}
+
 @keyframes slides2 {
    0% {
       transform: translate(0, 0);
