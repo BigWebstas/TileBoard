@@ -1,5 +1,29 @@
-import Hls from 'hls.js';
+import hlsUrl from 'virtual:hls-url';
 import { toAbsoluteServerURL } from '../globals/utils';
+
+/** @type {Promise<any> | null} */
+let hlsPromise = null;
+
+// hls.js is almost half of the app's code, so it is only loaded once a stream is shown.
+// Resolves to null when it can't be loaded; the browser's own HLS support is used then.
+function loadHls () {
+   if (!hlsPromise) {
+      hlsPromise = new Promise(resolve => {
+         const script = document.createElement('script');
+         script.src = hlsUrl;
+         // @ts-ignore
+         script.onload = () => resolve(window.Hls);
+         script.onerror = () => {
+            script.remove();
+            hlsPromise = null;
+            resolve(null);
+         };
+         document.head.appendChild(script);
+      });
+   }
+
+   return hlsPromise;
+}
 
 /**
  * @ngInject
@@ -22,8 +46,10 @@ export default function (Api, $timeout) {
          let suspendPromise = null;
          /** @type {HTMLMediaElement | null} */
          let current = null;
-         /** @type {Hls | null} */
+         /** @type {any} */
          let hls = null;
+         let destroyed = false;
+         let requestId = 0;
 
          $scope.$watch('frozen', frozen => {
             if (frozen) {
@@ -56,14 +82,14 @@ export default function (Api, $timeout) {
             }
          }
 
-         const appendVideo = function (url) {
+         const appendVideo = function (url, Hls) {
             const el = document.createElement('video');
             el.style.objectFit = $scope.item.objFit || 'fill';
             el.style.width = '100%';
             el.style.height = '100%';
             el.muted = true;
 
-            if (Hls.isSupported()) {
+            if (Hls && Hls.isSupported()) {
                const len = $scope.item.bufferLength || 5;
 
                const config = {
@@ -103,6 +129,8 @@ export default function (Api, $timeout) {
                return;
             }
 
+            const id = ++requestId;
+
             Api.send(
                {
                   type: 'camera/stream',
@@ -112,7 +140,13 @@ export default function (Api, $timeout) {
                   if (!res.result) {
                      return;
                   }
-                  appendVideo(toAbsoluteServerURL(res.result.url));
+                  loadHls().then(Hls => {
+                     // Skip if the tile is gone, paused or has requested a newer stream meanwhile.
+                     if (destroyed || $scope.frozen || id !== requestId) {
+                        return;
+                     }
+                     appendVideo(toAbsoluteServerURL(res.result.url), Hls);
+                  });
                },
             );
          };
@@ -120,6 +154,7 @@ export default function (Api, $timeout) {
          $scope.$watch('entity', requestStream);
 
          $scope.$on('$destroy', function () {
+            destroyed = true;
             $timeout.cancel(suspendPromise);
             if (hls) {
                hls.destroy();

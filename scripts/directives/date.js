@@ -22,9 +22,13 @@ export default function ($interval, $locale) {
          $scope.format = $scope.format || $locale.DATETIME_FORMATS.longDate;
          $scope.date = new Date();
 
-         $interval(function () {
+         const interval = $interval(function () {
             $scope.date = new Date();
          }, 60 * 1000);
+
+         $scope.$on('$destroy', function () {
+            $interval.cancel(interval);
+         });
       },
    };
 }

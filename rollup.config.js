@@ -1,4 +1,6 @@
+import fs from 'fs';
 import packageJson from './package.json';
+import hlsPackageJson from 'hls.js/package.json';
 import progress from 'rollup-plugin-progress';
 import mergeCopy from 'rollup-plugin-copy-merge';
 import babel from '@rollup/plugin-babel';
@@ -35,6 +37,26 @@ if (isProduction) {
    );
 }
 
+// Ships hls.js as a separate script; importing 'virtual:hls-url' gives its URL.
+const hlsUrlPlugin = {
+   name: 'hls-url',
+   resolveId: id => id === 'virtual:hls-url' ? id : null,
+   load (id) {
+      if (id !== 'virtual:hls-url') {
+         return null;
+      }
+
+      const ref = this.emitFile({
+         type: 'asset',
+         fileName: `scripts/hls-${hlsPackageJson.version}.js`,
+         // The source map is not shipped.
+         source: fs.readFileSync('./node_modules/hls.js/dist/hls.min.js', 'utf8').replace(/\n\/\/# sourceMappingURL=.*\s*$/, '\n'),
+      });
+
+      return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+   },
+};
+
 /**  @type {import('rollup').RollupOptions} */
 const config = {
    input: './scripts/index.js',
@@ -56,11 +78,13 @@ const config = {
          targets: [
             `${outDir}/assets/`,
             `${outDir}/scripts/app*`,
+            `${outDir}/scripts/hls*`,
             `${outDir}/styles/styles*`,
             `${outDir}/locales/`,
          ],
       }),
       progress(),
+      hlsUrlPlugin,
       commonjs({ ignoreTryCatch: false }),
       resolve(),
       babel({
@@ -68,7 +92,7 @@ const config = {
          exclude: [
             // Dependencies are shipped as is, except for packages that only provide modern (ES2022) sources.
             // Those must be transpiled or old browsers (e.g. old Android WebViews) can't parse the bundle.
-            /node_modules\/(?!(chart\.js|@kurkle\/color|chartjs-adapter-moment|hls\.js)\/)/,
+            /node_modules\/(?!(chart\.js|@kurkle\/color|chartjs-adapter-moment)\/)/,
             'scripts/directives/*.html',
          ],
       }),

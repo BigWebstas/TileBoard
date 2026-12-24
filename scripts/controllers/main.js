@@ -43,6 +43,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    $scope.activeSelect = null;
    $scope.screensaverShown = false;
    $scope.ready = false;
+   $scope.disconnected = false;
 
    $scope.errors = [];
    $scope.states = {};
@@ -2150,16 +2151,27 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       });
 
       Api.getStates(function (res) {
-         if (res.success) {
-            debugLog(res.result);
-
-            setStates(res.result);
-            subscribeForecasts();
+         if (!res.success) {
+            return;
          }
 
+         debugLog(res.result);
+
+         setStates(res.result);
+         subscribeForecasts();
+
+         const isReconnect = $scope.ready;
+
          $scope.ready = true;
+         $scope.disconnected = false;
          realReadyState = true;
          callFunction(CONFIG.onReady);
+
+         // The board stays on screen while disconnected, so keep the current page.
+         if (isReconnect) {
+            updateView();
+            return;
+         }
 
          let pageNum = $location.hash();
 
@@ -2176,14 +2188,12 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    Api.onUnready(function () {
       realReadyState = false;
 
-      // $scope.ready = false;
-
       // we give a timeout to prevent blinking (if reconnected)
       $timeout(function () {
          if (realReadyState === false) {
-            $scope.ready = false;
+            $scope.disconnected = true;
          }
-      }, 1000);
+      }, 2000);
    });
 
    Api.onMessage(function (data) {
@@ -2239,7 +2249,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       Api.send(data, function (res) {
          updateView();
 
-         if (callback) {
+         if (callback && res.success !== false) {
             callback(res);
          }
       });
@@ -2259,7 +2269,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
          updateView();
 
-         if (callback) {
+         if (callback && res.success !== false) {
             callback(res);
          }
       });
@@ -2470,8 +2480,19 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    }
 
    // Home Assistant can send many state changes per second. The states are applied right away but
-   // the (expensive) digest is limited to once per frame, and is skipped while the page is hidden.
+   // the (expensive) digest is limited to a few per second, and is skipped while the page is hidden.
+   // Right after a touch it runs on the next frame, so that tiles respond to the user immediately.
+   const VIEW_UPDATE_INTERVAL = 250;
+   const INTERACTION_WINDOW = 2000;
    let viewUpdateQueued = false;
+   let lastViewUpdate = 0;
+   let lastInteraction = 0;
+
+   ['touchstart', 'mousedown', 'keydown'].forEach(function (eventName) {
+      window.addEventListener(eventName, function () {
+         lastInteraction = Date.now();
+      }, { capture: true, passive: true });
+   });
 
    function scheduleViewUpdate () {
       if (viewUpdateQueued) {
@@ -2479,8 +2500,22 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       }
 
       viewUpdateQueued = true;
+
+      const now = Date.now();
+      const delay = now - lastInteraction < INTERACTION_WINDOW
+         ? 0 : Math.min(VIEW_UPDATE_INTERVAL, lastViewUpdate + VIEW_UPDATE_INTERVAL - now);
+
+      if (delay > 0) {
+         setTimeout(renderOnNextFrame, delay);
+      } else {
+         renderOnNextFrame();
+      }
+   }
+
+   function renderOnNextFrame () {
       requestAnimationFrame(function () {
          viewUpdateQueued = false;
+         lastViewUpdate = Date.now();
          updateView();
       });
    }
@@ -2504,6 +2539,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       } // no reason to ping if unready was fired
 
       const timeout = 3000;
+      const socket = Api.socket;
 
       let success = false;
 
@@ -2514,7 +2550,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       });
 
       $timeout(function () {
-         if (success) {
+         if (success || Api.socket !== socket) {
             return;
          }
 
@@ -2552,6 +2588,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
          return;
       }
 
+      const socket = Api.socket;
       let success = false;
 
       Api.getStates(function (res) {
@@ -2563,7 +2600,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       });
 
       $timeout(function () {
-         if (!success) {
+         if (!success && Api.socket === socket) {
             Api.forceReconnect();
          }
       }, 10000);
@@ -2580,11 +2617,22 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       setInterval(resyncStates, 5 * 60 * 1000);
       setInterval(checkConnection, 10 * 60 * 1000);
 
-      document.addEventListener('visibilitychange', function () {
-         if (!document.hidden) {
+      // Don't wait for the reconnect delay when the screen or the network comes back.
+      const recoverConnection = function () {
+         if (Api.socket && Api.socket.readyState >= WebSocket.CLOSING) {
+            Api.forceReconnect();
+         } else {
             resyncStates();
          }
+      };
+
+      document.addEventListener('visibilitychange', function () {
+         if (!document.hidden) {
+            recoverConnection();
+         }
       });
+
+      window.addEventListener('online', recoverConnection);
 
       window.addEventListener('focus', function () {
          pingConnection();

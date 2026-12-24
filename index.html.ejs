@@ -297,6 +297,12 @@
         ng-include="'footer.html'"></div>
 </div>
 
+<div class="connection-lost" ng-if="ready && disconnected">
+   <div class="connection-lost--label">
+      <i class="mdi mdi-wifi-off"></i> Reconnecting…
+   </div>
+</div>
+
 <div class="screensaver" ng-click="hideScreensaver()"
      ng-show="isShown" ng-controller="Screensaver"  ng-style="conf.styles">
 

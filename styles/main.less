@@ -2289,6 +2289,28 @@ camera_stream {
    }
 }
 
+// Covers the board while disconnected: dims it and blocks taps that could not be sent.
+.connection-lost {
+   position: fixed;
+   top: 0;
+   right: 0;
+   bottom: 0;
+   left: 0;
+   z-index: 40;
+   background: rgba(0, 0, 0, 0.55);
+   text-align: center;
+
+   &--label {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 12px 22px;
+      border-radius: 28px;
+      background: #333;
+      color: #fff;
+      font-size: 18px;
+   }
+}
+
 .screensaver {
    position: fixed;
    left: 0;

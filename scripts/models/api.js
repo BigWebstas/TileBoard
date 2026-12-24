@@ -20,7 +20,17 @@ App.provider('Api', function () {
       const STATUS_ERROR = 4;
       const STATUS_CLOSED = 5;
 
+      const CONNECTION_LOST = {
+         type: 'result',
+         success: false,
+         error: { code: 'connection_lost', message: 'Connection lost' },
+      };
+
+      const MIN_RECONNECT_DELAY = 1000;
+      const MAX_RECONNECT_DELAY = 30000;
+
       let reconnectTimeout = null;
+      let reconnectDelay = MIN_RECONNECT_DELAY;
 
       function $Api (url, token) {
          this._id = 1;
@@ -127,7 +137,29 @@ App.provider('Api', function () {
             this._callbacks[data.id] = callback;
          }
 
+         if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+            this._resolveCallback(data.id, CONNECTION_LOST);
+            return;
+         }
+
          return this.socket.send(wsData);
+      };
+
+      // Every request is answered once, so its callback is dropped when used.
+      $Api.prototype._resolveCallback = function (id, data) {
+         const callback = this._callbacks[id];
+
+         if (callback) {
+            delete this._callbacks[id];
+            setTimeout(function () {
+               callback(data);
+            }, 0);
+         }
+      };
+
+      // Requests sent over a lost connection never get a reply, so fail them.
+      $Api.prototype._failPendingCallbacks = function () {
+         Object.keys(this._callbacks).forEach(id => this._resolveCallback(id, CONNECTION_LOST));
       };
 
       $Api.prototype.callService = function (domain, service, data, callback) {
@@ -252,25 +284,46 @@ App.provider('Api', function () {
             return;
          } // opened or connecting
 
-         this.status = STATUS_LOADING;
-         this.socket = new WebSocket(this._url);
+         this._failPendingCallbacks();
 
-         this.socket.addEventListener('open', function (e) {
+         this.status = STATUS_LOADING;
+         const socket = this.socket = new WebSocket(this._url);
+
+         // A replaced socket can still fire events (e.g. a late 'close'); those must be ignored.
+         socket.addEventListener('open', function (e) {
+            if (socket !== self.socket) {
+               return;
+            }
+
             self._setStatus(STATUS_OPENED);
          });
 
-         this.socket.addEventListener('close', function (e) {
+         socket.addEventListener('close', function (e) {
+            if (socket !== self.socket) {
+               return;
+            }
+
             self._setStatus(STATUS_CLOSED);
-            self._reconnect.call(self);
+            self._failPendingCallbacks();
+            self._reconnect(reconnectDelay);
+            reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
          });
 
-         this.socket.addEventListener('error', function (e) {
+         // Always followed by 'close', which schedules the reconnect.
+         socket.addEventListener('error', function (e) {
+            if (socket !== self.socket) {
+               return;
+            }
+
             self._setStatus(STATUS_ERROR);
             self._sendError.call(self, 'System error', e);
-            self._reconnect.call(self, 1000);
          });
 
-         this.socket.addEventListener('message', function (e) {
+         socket.addEventListener('message', function (e) {
+            if (socket !== self.socket) {
+               return;
+            }
+
             const data = JSON.parse(e.data);
 
             self._handleMessage.call(self, data);
@@ -278,6 +331,8 @@ App.provider('Api', function () {
       };
 
       $Api.prototype.forceReconnect = function () {
+         reconnectDelay = MIN_RECONNECT_DELAY;
+
          if (this.socket && this.socket.readyState < WebSocket.CLOSING) {
             this.socket.close();
          } else {
@@ -306,7 +361,6 @@ App.provider('Api', function () {
       };
 
       $Api.prototype._handleMessage = function (data) {
-         const self = this;
          if (data.type === 'auth_required') {
             return this._authenticate();
          }
@@ -317,24 +371,12 @@ App.provider('Api', function () {
             return this._ready();
          }
 
+         if ((data.type === 'result' || data.type === 'pong') && data.id) {
+            this._resolveCallback(data.id, data);
+         }
+
          if (data.error) {
             return this._sendError(data.error.message, data);
-         }
-
-         if (data.type === 'result' && data.id) {
-            if (this._callbacks[data.id]) {
-               setTimeout(function () {
-                  self._callbacks[data.id](data);
-               }, 0);
-            }
-         }
-
-         if (data.type === 'pong' && data.id) {
-            if (this._callbacks[data.id]) {
-               setTimeout(function () {
-                  self._callbacks[data.id](data);
-               }, 0);
-            }
          }
 
          this._fire('message', data);
@@ -366,6 +408,7 @@ App.provider('Api', function () {
       };
 
       $Api.prototype._ready = function () {
+         reconnectDelay = MIN_RECONNECT_DELAY;
          this._setStatus(STATUS_READY);
          this._fire('ready', { status: STATUS_READY });
       };
