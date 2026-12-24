@@ -86,30 +86,33 @@ export default function () {
                return;
             }
 
-            const url = image.replace(/^url\("|"\)$/g, '');
-            const loader = new Image();
+            const { origin, pathname, search } = new URL(image.replace(/^url\("|"\)$/g, ''), location.href);
+            // The board may be opened at another address of the same server, which is then the only readable one.
+            const urls = origin === location.origin ? [pathname + search] : [origin + pathname + search, pathname + search];
 
-            if (new URL(url, location.href).origin !== location.origin) {
+            const load = function (index) {
+               const loader = new Image();
+
                loader.crossOrigin = 'anonymous';
-            }
+               loader.onload = function () {
+                  if (current === image) {
+                     show(findColor(loader));
+                  }
+               };
+               loader.onerror = function () {
+                  if (current !== image) {
+                     return;
+                  }
+                  if (index + 1 < urls.length) {
+                     load(index + 1);
+                  } else {
+                     show(null);
+                  }
+               };
+               loader.src = urls[index];
+            };
 
-            loader.onload = function () {
-               if (current !== image) {
-                  return;
-               }
-               try {
-                  show(findColor(loader));
-               } catch (e) {
-                  // The server does not allow reading its images.
-                  show(null);
-               }
-            };
-            loader.onerror = function () {
-               if (current === image) {
-                  show(null);
-               }
-            };
-            loader.src = url;
+            load(0);
          });
 
          $scope.$on('$destroy', () => tile.style.removeProperty('--ha-primary'));
