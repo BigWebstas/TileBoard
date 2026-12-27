@@ -379,6 +379,27 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       return { backgroundColor: `rgb(${color.join(',')})` };
    };
 
+   $scope.hasWallpaper = Boolean(CONFIG.wallpaper);
+
+   $scope.getWallpaper = function () {
+      const options = typeof CONFIG.wallpaper === 'string' ? { id: CONFIG.wallpaper } : CONFIG.wallpaper;
+      const entity = $scope.states[options.id];
+      const attributes = entity && entity.attributes || {};
+
+      if (!attributes.entity_picture) {
+         return null;
+      }
+
+      const showCaption = options.caption !== false;
+
+      return {
+         url: toAbsoluteServerURL(attributes.entity_picture),
+         shade: typeof options.shade === 'number' ? options.shade : 0.4,
+         title: showCaption && attributes.title || null,
+         credit: showCaption && attributes.copyright || null,
+      };
+   };
+
    $scope.getBodyClass = function () {
       if (!bodyClass) {
          bodyClass = [];

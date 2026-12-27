@@ -58,6 +58,7 @@
 <body ng-controller="Main" ng-class="getBodyClass()">
 
 <div ng-if="ready && !!skyStyles()" class="board-sky" ng-style="skyStyles()"></div>
+<div ng-if="ready && hasWallpaper" class="board-wallpaper" wallpaper="getWallpaper()"></div>
 <div ng-if="ready && (_weather = weatherEffect())" class="board-weather" ng-class="'-' + _weather"><i></i><i></i></div>
 
 <div ng-if="ready" class="page-container"

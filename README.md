@@ -126,6 +126,17 @@ var CONFIG = {
    weatherBackground: 'weather.home',
    /* skyBackground: Color the background by the height of the sun, from the sun.sun entity (optional, default: false). */
    skyBackground: true,
+   /* wallpaper: An entity whose picture (its `entity_picture` attribute) fills the background, like a photo of the day
+    * (optional). Its `title` and `copyright` attributes are shown as a caption in the bottom right corner.
+    * The board keeps the last photo until the next one has loaded. Without any photo, `skyBackground` or the color
+    * of the theme is visible. See "Daily wallpaper" below for a sensor with the daily photo of Bing.
+    */
+   wallpaper: 'sensor.bing_wallpaper',
+   wallpaper: {
+      id: 'sensor.bing_wallpaper',
+      shade: 0.4, // how much the photo is darkened, from 0 to 1 (default: 0.4)
+      caption: true, // (default: true)
+   },
    /* locale: locale used for date and number formats - available locales: it, de, es, fr, pt, ru, nl, pl, en-gb, en-us (default).
     * The system uses localization files from the package angular-i18n.
     * You can add your own locale, if it is not included already, by adding the corresponding file from the angular-i18n
@@ -842,6 +853,30 @@ The other themes (`TRANSPARENT`, `MATERIAL`, `MOBILE`, `COMPACT`, `HOMEKIT`, `WI
 ## Custom CSS Styles
 Several classes are added to each tile depending on the type of tile and state. Custom CSS styles can be applied by creating a `custom.css` file in the `styles` directory.
 *Tip: If no style is applied after adding the file, make sure to disable cache in the browser as it may cache the previous empty `custom.css` file for a while.*
+
+## Daily wallpaper
+Bing does not let other pages read its feed, so Home Assistant has to get the address of the photo. Add this to
+`configuration.yaml` (or to a package), then restart Home Assistant. Change `mkt` for the photos of another country.
+
+```yaml
+rest:
+  - resource: https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=en-US
+    scan_interval: 7200
+    timeout: 20
+    sensor:
+      - name: "Bing wallpaper"
+        unique_id: bing_wallpaper
+        icon: mdi:image
+        value_template: "{{ value_json.images[0].startdate }}"
+        picture: "https://www.bing.com{{ value_json.images[0].url }}"
+        json_attributes_path: "$.images[0]"
+        json_attributes:
+          - title
+          - copyright
+```
+
+Then set `wallpaper: 'sensor.bing_wallpaper'` in `config.js`. The board loads the photo itself, so the device needs
+access to the internet.
 
 ## Performance
 Home Assistant sends a state change for every entity, many times a second on busy installs. TileBoard applies each state immediately but re-renders at most once per animation frame, and not at all while the page is hidden, so a burst of updates costs one render instead of one per event. There is nothing to configure.

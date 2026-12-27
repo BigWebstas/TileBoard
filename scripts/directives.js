@@ -17,6 +17,7 @@ import rollingValue from './directives/rollingValue';
 import sliderFill from './directives/sliderFill';
 import tile from './directives/tile';
 import trend from './directives/trend';
+import wallpaper from './directives/wallpaper';
 
 App.directive('albumColor', albumColor);
 App.directive('camera', camera);
@@ -25,6 +26,7 @@ App.directive('cameraStream', cameraStream);
 App.directive('clock', clock);
 App.directive('date', date);
 App.directive('fadingImage', fadingImage);
+App.directive('wallpaper', wallpaper);
 App.directive('headerItem', headerItem);
 App.directive('holdToConfirm', holdToConfirm);
 App.directive('iframeTile', iframeTile);
