@@ -1189,6 +1189,12 @@ body.-glow-alert::before {
    }
 }
 
+// Stars and clouds look out of place on a photo. The wallpaper is empty until its first photo has loaded.
+.board-wallpaper:not(:empty) ~ .board-weather.-stars,
+.board-wallpaper:not(:empty) ~ .board-weather.-clouds {
+   display: none;
+}
+
 @keyframes weatherFall {
    100% {
       transform: translateY(240px);

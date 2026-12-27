@@ -122,6 +122,7 @@ var CONFIG = {
    popupFromTile: true,
    /* weatherBackground: A weather entity, shown as rain, snow, clouds or stars behind the tiles (optional).
     * This animates all the time, so leave it out on slow devices.
+    * Clouds and stars are hidden while a `wallpaper` photo is shown.
     */
    weatherBackground: 'weather.home',
    /* skyBackground: Color the background by the height of the sun, from the sun.sun entity (optional, default: false). */
