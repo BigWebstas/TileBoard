@@ -3,6 +3,7 @@ import { App } from '../app';
 import { TOKEN_CACHE_KEY } from '../globals/constants';
 import { toAbsoluteServerURL, normalizeUrlSlashes } from '../globals/utils';
 import Noty from '../models/noty';
+import connectionLog from './connectionLog';
 
 App.provider('Api', function () {
    let wsUrl;
@@ -28,8 +29,11 @@ App.provider('Api', function () {
 
       const MIN_RECONNECT_DELAY = 1000;
       const MAX_RECONNECT_DELAY = 30000;
+      // For opening the connection and logging in together.
+      const CONNECT_TIMEOUT = 15000;
 
       let reconnectTimeout = null;
+      let connectTimeout = null;
       let reconnectDelay = MIN_RECONNECT_DELAY;
 
       function $Api (url, token) {
@@ -45,6 +49,9 @@ App.provider('Api', function () {
          };
 
          this._callbacks = {};
+         this._quietRequests = {};
+         this._firstReady = $q.defer();
+         this.lastMessageAt = 0;
 
          if (token) {
             this._configToken = token;
@@ -64,6 +71,7 @@ App.provider('Api', function () {
 
          if (!self._url) {
             console.info('Skipping API service initialization since no API URL was provided.');
+            this._firstReady.resolve();
             return;
          }
 
@@ -82,7 +90,10 @@ App.provider('Api', function () {
                   type: Noty.ERROR,
                   title: 'ACCESS TOKEN',
                   message: 'Error while receiving access token',
+                  lifetime: 10,
                });
+               // Home Assistant may just be restarting.
+               setTimeout(self._init.bind(self), MAX_RECONNECT_DELAY);
             }
          });
       };
@@ -137,12 +148,32 @@ App.provider('Api', function () {
             this._callbacks[data.id] = callback;
          }
 
-         if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
+         // Home Assistant closes the connection when it gets anything else before the login (sent without an id).
+         if (!this.socket || this.socket.readyState !== WebSocket.OPEN || (id && !this.isReady())) {
             this._resolveCallback(data.id, CONNECTION_LOST);
             return;
          }
 
          return this.socket.send(wsData);
+      };
+
+      // For requests that may fail without bothering the user. Returns the id of the request.
+      $Api.prototype.sendQuietly = function (data, callback) {
+         data.id = this._id++;
+         this._quietRequests[data.id] = true;
+         this.send(data, res => {
+            delete this._quietRequests[data.id];
+
+            if (callback) {
+               callback(res);
+            }
+         });
+
+         return data.id;
+      };
+
+      $Api.prototype.isReady = function () {
+         return this.status === STATUS_READY;
       };
 
       // Every request is answered once, so its callback is dropped when used.
@@ -181,8 +212,13 @@ App.provider('Api', function () {
          const request = angular.copy(requestStub);
          request.url = toAbsoluteServerURL(request.url, window.REST_URL_OVERRIDE);
          request.headers = request.headers || {};
-         request.headers.Authorization = 'Bearer ' + this._token;
-         return $http(request)
+
+         // The board can be on screen before there is a connection and a token.
+         return this._firstReady.promise
+            .then(() => {
+               request.headers.Authorization = 'Bearer ' + this._token;
+               return $http(request);
+            })
             .then(function (response) {
                return response.data;
             })
@@ -288,9 +324,18 @@ App.provider('Api', function () {
          } // opened or connecting
 
          this._failPendingCallbacks();
+         connectionLog.attempt();
 
          this.status = STATUS_LOADING;
          const socket = this.socket = new WebSocket(this._url);
+
+         clearTimeout(connectTimeout);
+         connectTimeout = setTimeout(function () {
+            if (socket === self.socket && !self.isReady()) {
+               self._abandonSocket();
+               self._retryLater('No answer while connecting');
+            }
+         }, CONNECT_TIMEOUT);
 
          // A replaced socket can still fire events (e.g. a late 'close'); those must be ignored.
          socket.addEventListener('open', function (e) {
@@ -306,10 +351,10 @@ App.provider('Api', function () {
                return;
             }
 
-            self._setStatus(STATUS_CLOSED);
-            self._failPendingCallbacks();
-            self._reconnect(reconnectDelay);
-            reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
+            const wasReady = self._wasReady;
+
+            self._abandonSocket();
+            self._retryLater((wasReady ? 'Connection closed' : 'Could not connect') + ' (code ' + e.code + ')');
          });
 
          // Always followed by 'close', which schedules the reconnect.
@@ -327,20 +372,44 @@ App.provider('Api', function () {
                return;
             }
 
+            self.lastMessageAt = Date.now();
+
             const data = JSON.parse(e.data);
 
             self._handleMessage.call(self, data);
          });
       };
 
-      $Api.prototype.forceReconnect = function () {
-         reconnectDelay = MIN_RECONNECT_DELAY;
+      // Closing a dead connection can take long, so don't wait for that: its events are ignored from here on.
+      $Api.prototype._abandonSocket = function () {
+         const socket = this.socket;
 
-         if (this.socket && this.socket.readyState < WebSocket.CLOSING) {
-            this.socket.close();
-         } else {
-            this._reconnect();
+         this.socket = null;
+         this._wasReady = false;
+         clearTimeout(connectTimeout);
+         this._setStatus(STATUS_CLOSED);
+         this._failPendingCallbacks();
+
+         if (socket && socket.readyState < WebSocket.CLOSING) {
+            socket.close();
          }
+      };
+
+      $Api.prototype._retryLater = function (reason) {
+         connectionLog.lost(reason);
+         this._reconnect(reconnectDelay);
+         reconnectDelay = Math.min(reconnectDelay * 2, MAX_RECONNECT_DELAY);
+      };
+
+      $Api.prototype.forceReconnect = function (reason) {
+         if (!this._token) {
+            return; // still waiting for the first token
+         }
+
+         reconnectDelay = MIN_RECONNECT_DELAY;
+         connectionLog.lost(reason || 'Reconnect requested');
+         this._abandonSocket();
+         this._reconnect();
       };
 
       $Api.prototype._reconnect = function (delayBeforeConnect) {
@@ -378,6 +447,10 @@ App.provider('Api', function () {
             this._resolveCallback(data.id, data);
          }
 
+         if (data.error && this._quietRequests[data.id]) {
+            return;
+         }
+
          if (data.error) {
             return this._sendError(data.error.message, data);
          }
@@ -412,7 +485,11 @@ App.provider('Api', function () {
 
       $Api.prototype._ready = function () {
          reconnectDelay = MIN_RECONNECT_DELAY;
+         clearTimeout(connectTimeout);
+         this._wasReady = true;
          this._setStatus(STATUS_READY);
+         this.lastOutage = connectionLog.connected();
+         this._firstReady.resolve();
          this._fire('ready', { status: STATUS_READY });
       };
 
@@ -461,6 +538,11 @@ App.provider('Api', function () {
 
       $Api.prototype._getFreshToken = function () {
          const token = readToken();
+
+         // A token from the config cannot be refreshed.
+         if (!token) {
+            return $q.resolve(null);
+         }
 
          const data = 'grant_type=refresh_token&refresh_token=' + token.refresh_token;
 

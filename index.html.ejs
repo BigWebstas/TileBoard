@@ -300,9 +300,25 @@
         ng-include="'footer.html'"></div>
 </div>
 
-<div class="connection-lost" ng-if="ready && disconnected">
-   <div class="connection-lost--label">
-      <i class="mdi mdi-wifi-off"></i> Reconnecting…
+<div class="connection-lost" ng-if="ready && (disconnected || savedAt)" ng-class="{'-saved': savedAt}">
+   <div class="connection-lost--label" ng-click="openConnectionLog()">
+      <span ng-if="!savedAt"><i class="mdi mdi-wifi-off"></i> Reconnecting…</span>
+      <span ng-if="savedAt"><i class="mdi mdi-history"></i> Values from {{ savedAtText() }}, connecting…</span>
+   </div>
+</div>
+
+<div class="connection-log" ng-if="connectionLog" ng-click="closeConnectionLog()">
+   <div class="connection-log--content" ng-click="$event.stopPropagation()">
+      <div class="connection-log--title">
+         Connection log
+         <i class="mdi mdi-close" ng-click="closeConnectionLog()"></i>
+      </div>
+      <div class="connection-log--entries">
+         <div ng-if="!connectionLog.length">Nothing yet</div>
+         <div class="connection-log--entry" ng-repeat="entry in connectionLog track by $index">
+            <b ng-bind="entry.time"></b> <span ng-bind="entry.text"></span>
+         </div>
+      </div>
    </div>
 </div>
 

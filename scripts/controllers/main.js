@@ -5,6 +5,10 @@ import { App } from '../app';
 import { TYPES, FEATURES, HEADER_ITEMS, MENU_POSITIONS, CUSTOM_THEMES, GROUP_ALIGNS, TRANSITIONS, MAPBOX_MAP, YANDEX_MAP, DEFAULT_SLIDER_OPTIONS, DEFAULT_LIGHT_SLIDER_OPTIONS, DEFAULT_VOLUME_SLIDER_OPTIONS, DEFAULT_POPUP_HISTORY, DEFAULT_POPUP_IFRAME, DEFAULT_POPUP_DOOR_ENTRY } from '../globals/constants';
 import { debounce, leadZero, supportsFeature, toAbsoluteServerURL } from '../globals/utils';
 import { initSliderBubble } from '../globals/sliderBubble';
+import { readBoardItem, saveBoardItem, boardName } from '../globals/boardStorage';
+import { trackStates } from '../globals/entityIds';
+import connectionLog from '../models/connectionLog';
+import { createEntityFeed } from '../models/entityFeed';
 import Noty from '../models/noty';
 
 App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLocale, $filter, amMoment) {
@@ -47,9 +51,29 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    $scope.disconnected = false;
 
    $scope.errors = [];
-   $scope.states = {};
+
+   // The states themselves; the board and the config read them through $scope.states, which tracks what is used.
+   const states = {};
+   const entityFeed = createEntityFeed({
+      api: Api,
+      config: CONFIG,
+      states: states,
+      remembered: readBoardItem('entities') || {},
+      onLoaded: onStatesLoaded,
+      onChange (entityId, state) {
+         setNewState(entityId, state);
+         checkStatesTriggers(entityId, state);
+         scheduleViewUpdate();
+      },
+   });
+
+   $scope.states = trackStates(states, entityFeed.use, entityFeed.useAll);
+   // When the values on screen were saved, or null when they are live.
+   $scope.savedAt = null;
+   $scope.connectionLog = null;
    $scope.forecasts = {};
    let forecastSubscriptions = {};
+   let forecastEntities = {};
 
    $scope.activeDatetime = null;
    $scope.datetimeString = null;
@@ -426,7 +450,9 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       }
 
       if (!(item.id in $scope.states)) {
-         warnUnknownItem(item);
+         if (!$scope.savedAt && !entityFeed.isPending(item.id)) {
+            warnUnknownItem(item);
+         }
          return null;
       }
 
@@ -2558,6 +2584,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
    // / INIT
 
+   const FIRST_STATES_TIMEOUT = 30000;
    let realReadyState = false;
 
    Api.onError(function (data) {
@@ -2567,52 +2594,170 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
    Api.onReady(function () {
       forecastSubscriptions = {};
-
-      Api.subscribeEvents('state_changed', function (res) {
-         debugLog('subscribed to state_changed', res);
-      });
+      forecastEntities = {};
+      reportOutage(Api.lastOutage);
 
       Api.subscribeEvents('tileboard', function (res) {
          debugLog('subscribed to tileboard', res);
       });
 
-      Api.getStates(function (res) {
-         if (!res.success) {
-            return;
+      entityFeed.start();
+
+      const socket = Api.socket;
+
+      setTimeout(function () {
+         if (Api.socket === socket && Api.isReady() && realReadyState === false) {
+            Api.forceReconnect('No states after connecting');
          }
-
-         debugLog(res.result);
-
-         setStates(res.result);
-         subscribeForecasts();
-
-         const isReconnect = $scope.ready;
-
-         if (!$scope.ready) {
-            wakeTiles();
-         }
-         $scope.ready = true;
-         $scope.disconnected = false;
-         realReadyState = true;
-         callFunction(CONFIG.onReady);
-
-         // The board stays on screen while disconnected, so keep the current page.
-         if (isReconnect) {
-            updateView();
-            return;
-         }
-
-         let pageNum = $location.hash();
-
-         if (!CONFIG.rememberLastPage || !$scope.pages[pageNum]) {
-            pageNum = 0;
-         }
-
-         $scope.openPage($scope.pages[pageNum], true);
-
-         updateView();
-      });
+      }, FIRST_STATES_TIMEOUT);
    });
+
+   function onStatesLoaded (newStates, isFirst) {
+      const isFirstLive = $scope.savedAt !== null;
+
+      if (isFirstLive) {
+         // Entities that are gone by now must not keep their saved state.
+         const ids = newStates.map(state => state.entity_id);
+
+         const goneIds = Object.keys(states).filter(id => ids.indexOf(id) === -1);
+
+         goneIds.forEach(id => delete states[id]);
+
+         // Draw everything again, as a tile whose code fails without its entity would keep the old text.
+         if (goneIds.length) {
+            $scope.ready = false;
+            updateView();
+            $scope.ready = true;
+         }
+      }
+
+      debugLog(newStates);
+      setStates(newStates);
+      subscribeForecasts();
+
+      if (!isFirst) {
+         updateView();
+         return;
+      }
+
+      $scope.savedAt = null;
+      $scope.disconnected = false;
+      realReadyState = true;
+      callFunction(CONFIG.onReady);
+
+      // The board stays on screen while disconnected, so keep the current page.
+      if ($scope.ready) {
+         updateView();
+      } else {
+         showBoard();
+      }
+
+      setTimeout(saveStates, 5000);
+   }
+
+   function showBoard () {
+      wakeTiles();
+      $scope.ready = true;
+
+      let pageNum = $location.hash();
+
+      if (!CONFIG.rememberLastPage || !$scope.pages[pageNum]) {
+         pageNum = 0;
+      }
+
+      $scope.openPage($scope.pages[pageNum], true);
+
+      updateView();
+   }
+
+   const SAVED_STATES_MAX_AGE = 24 * 60 * 60 * 1000;
+
+   function saveStates () {
+      if (realReadyState === false) {
+         return;
+      }
+
+      const saved = {};
+
+      entityFeed.getWanted().filter(id => states[id]).forEach(function (id) {
+         // The links to pictures and cameras contain keys that expire.
+         const attributes = Object.assign({}, states[id].attributes);
+
+         delete attributes.access_token;
+         delete attributes.entity_picture;
+         delete attributes.entity_picture_local;
+
+         saved[id] = {
+            entity_id: id,
+            state: states[id].state,
+            attributes: attributes,
+            last_changed: states[id].last_changed,
+            last_updated: states[id].last_updated,
+         };
+      });
+
+      saveBoardItem('entities', entityFeed.getRemembered());
+
+      if (CONFIG.showSavedStates !== false) {
+         saveBoardItem('states', { at: Date.now(), wsUrl: CONFIG.wsUrl, states: saved });
+      }
+   }
+
+   // Shows the values of last time until Home Assistant answers.
+   function showSavedStates () {
+      const saved = CONFIG.showSavedStates !== false && readBoardItem('states');
+
+      if ($scope.ready || !saved || saved.wsUrl !== CONFIG.wsUrl || Date.now() - saved.at > SAVED_STATES_MAX_AGE) {
+         return;
+      }
+
+      $scope.savedAt = saved.at;
+      setStates(Object.keys(saved.states).map(id => saved.states[id]));
+      showBoard();
+   }
+
+   $timeout(showSavedStates, 0);
+   setInterval(saveStates, 60 * 1000);
+   window.addEventListener('pagehide', saveStates);
+
+   $scope.savedAtText = function () {
+      const isToday = new Date($scope.savedAt).toDateString() === new Date().toDateString();
+
+      return $filter('date')($scope.savedAt, isToday ? 'shortTime' : 'short');
+   };
+
+   $scope.openConnectionLog = function () {
+      $scope.connectionLog = connectionLog.entries.map(entry => ({
+         time: $filter('date')(entry.at, 'MMM d, HH:mm:ss'),
+         text: connectionLog.describe(entry),
+      }));
+      updateView();
+   };
+
+   $scope.closeConnectionLog = function () {
+      $scope.connectionLog = null;
+   };
+
+   // @ts-ignore
+   window.openConnectionLog = $scope.openConnectionLog;
+
+   function reportOutage (outage) {
+      if (!CONFIG.connectionLogToHA || !outage || outage.isStart) {
+         return;
+      }
+
+      Api.sendQuietly({
+         type: 'call_service',
+         domain: 'system_log',
+         service: 'write',
+         service_data: {
+            level: 'warning',
+            logger: 'tileboard',
+            message: `Board "${boardName}" lost its connection at ${new Date(outage.at).toLocaleTimeString()}: `
+               + connectionLog.describe(outage),
+         },
+      });
+   }
 
    Api.onUnready(function () {
       realReadyState = false;
@@ -2789,31 +2934,38 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       return res;
    }
 
-   function setStates (states) {
-      states.forEach(function (state) {
-         $scope.states[state.entity_id] = state;
+   function setStates (newStates) {
+      newStates.forEach(function (state) {
+         states[state.entity_id] = state;
       });
 
-      alarmIds = Object.keys($scope.states).filter(id => id.startsWith('alarm_control_panel.'));
+      updateAlarmIds();
+   }
+
+   function updateAlarmIds () {
+      alarmIds = Object.keys(states).filter(id => id.startsWith('alarm_control_panel.'));
    }
 
    // Weather entities no longer carry a `forecast` attribute (removed in HA 2024.3);
    // expose the daily forecast to config functions as `this.forecasts[entityId]`.
    function subscribeForecasts () {
-      Object.keys($scope.states).forEach(function (entityId) {
-         if (entityId.startsWith('weather.') && supportsFeature(FEATURES.WEATHER.FORECAST_DAILY, $scope.states[entityId])) {
+      Object.keys(states).forEach(function (entityId) {
+         if (entityId.startsWith('weather.') && !forecastEntities[entityId]
+            && supportsFeature(FEATURES.WEATHER.FORECAST_DAILY, states[entityId])) {
+            forecastEntities[entityId] = true;
             forecastSubscriptions[Api.subscribeForecast(entityId, 'daily')] = entityId;
          }
       });
    }
 
    function setNewState (key, state) {
-      if (!$scope.states[key]) {
-         $scope.states[key] = state;
+      if (!states[key]) {
+         states[key] = state;
+         updateAlarmIds();
       }
 
       for (const k in state) {
-         $scope.states[key][k] = state[k];
+         states[key][k] = state[k];
       }
    }
 
@@ -2852,7 +3004,7 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       if (data.type === 'event' && data.id in forecastSubscriptions) {
          $scope.forecasts[forecastSubscriptions[data.id]] = data.event.forecast;
          scheduleViewUpdate();
-      } else if (data.type === 'event') {
+      } else if (data.type === 'event' && !entityFeed.handleMessage(data)) {
          handleEvent(data.event);
       }
    }
@@ -2967,96 +3119,108 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
       updateView();
    };
 
+   const PING_INTERVAL = 5000;
+   const MAX_MISSED_PINGS = 2;
+   let pingSentAt = 0;
+   let missedPings = 0;
+   let lastPingCheck = Date.now();
+
+   // Any message shows that the connection works, so a ping is only sent when it is quiet. A busy tablet
+   // can be late with reading the answer, so one missed ping is not enough to give up.
    function pingConnection () {
-      if (!$scope.ready || realReadyState === false) {
+      const now = Date.now();
+      // Timers stop while the tablet sleeps; what was missed before that says nothing about now.
+      const hasSlept = now - lastPingCheck > PING_INTERVAL * 3;
+
+      lastPingCheck = now;
+
+      if (!Api.isReady() || hasSlept || Api.lastMessageAt >= pingSentAt) {
+         missedPings = 0;
+      } else if (now - pingSentAt < PING_INTERVAL * 0.9) {
+         return; // the answer can still come
+      } else {
+         missedPings++;
+      }
+
+      if (!Api.isReady()) {
          return;
-      } // no reason to ping if unready was fired
+      }
 
-      const timeout = 3000;
-      const socket = Api.socket;
+      if (missedPings >= MAX_MISSED_PINGS) {
+         missedPings = 0;
+         restartConnection('No answer to ' + MAX_MISSED_PINGS + ' pings');
+         return;
+      }
 
-      let success = false;
-
-      Api.sendPing(function (res) {
-         if ('id' in res) {
-            success = true;
-         }
-      });
-
-      $timeout(function () {
-         if (success || Api.socket !== socket) {
-            return;
-         }
-
-         realReadyState = false;
-
-         const noty = Noty.addObject({
-            type: Noty.WARNING,
-            title: 'Ping unsuccessful',
-            message: 'Trying to reconnect',
-         });
-
-         Api.forceReconnect();
-
-         const destroy = Api.onReady(function () {
-            destroy();
-
-            if (noty) {
-               noty.remove();
-            }
-
-            Noty.addObject({
-               type: Noty.SUCCESS,
-               title: 'Reconnection',
-               message: 'Reconnection successful',
-               lifetime: 1,
-            });
-         });
-      }, timeout);
+      if (hasSlept || now - Api.lastMessageAt >= PING_INTERVAL * 0.9) {
+         pingSentAt = now;
+         Api.sendPing();
+      }
    }
 
-   // A live socket can still have missed state_changed events, so periodically re-fetch all states.
-   // No reply means the connection is stuck, so reconnect (which resyncs on ready).
+   function restartConnection (reason) {
+      realReadyState = false;
+
+      const noty = Noty.addObject({
+         type: Noty.WARNING,
+         title: 'Home Assistant does not answer',
+         message: 'Trying to reconnect',
+      });
+
+      Api.forceReconnect(reason);
+
+      const destroy = Api.onReady(function () {
+         destroy();
+
+         if (noty) {
+            noty.remove();
+         }
+
+         Noty.addObject({
+            type: Noty.SUCCESS,
+            title: 'Reconnection',
+            message: 'Reconnection successful',
+            lifetime: 1,
+         });
+      });
+   }
+
+   // A live socket can still have missed changes, so periodically re-fetch the states.
+   // Silence means the connection is stuck, so reconnect (which resyncs on ready).
    function resyncStates () {
-      if (!Api.socket || Api.socket.readyState !== WebSocket.OPEN) {
+      if (!Api.isReady() || realReadyState === false) {
          return;
       }
 
       const socket = Api.socket;
-      let success = false;
+      const startedAt = Date.now();
 
-      Api.getStates(function (res) {
-         if (res.success) {
-            success = true;
-            setStates(res.result);
-            updateView();
-         }
-      });
+      entityFeed.reload();
 
-      $timeout(function () {
-         if (!success && Api.socket === socket) {
-            Api.forceReconnect();
+      setTimeout(function () {
+         if (Api.socket === socket && Api.lastMessageAt < startedAt) {
+            Api.forceReconnect('No answer to a refresh');
          }
       }, 10000);
    }
 
    function checkConnection () {
-      if (!$scope.ready || realReadyState === false || !Api.socket || Api.socket.readyState !== WebSocket.OPEN) {
-         Api.forceReconnect();
+      if (!Api.isReady() || realReadyState === false) {
+         Api.forceReconnect('Still not connected');
       }
    }
 
    if (CONFIG.pingConnection !== false) {
-      setInterval(pingConnection, 5000);
+      setInterval(pingConnection, PING_INTERVAL);
       setInterval(resyncStates, 5 * 60 * 1000);
       setInterval(checkConnection, 10 * 60 * 1000);
 
       // Don't wait for the reconnect delay when the screen or the network comes back.
       const recoverConnection = function () {
-         if (Api.socket && Api.socket.readyState >= WebSocket.CLOSING) {
-            Api.forceReconnect();
-         } else {
+         if (Api.isReady()) {
             resyncStates();
+         } else if (!Api.socket) {
+            Api.forceReconnect('Could not connect');
          }
       };
 
@@ -3066,7 +3230,14 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
          }
       });
 
-      window.addEventListener('online', recoverConnection);
+      window.addEventListener('online', function () {
+         if (Api.isReady()) {
+            resyncStates();
+         } else {
+            // An attempt that began without a network is not going to succeed.
+            Api.forceReconnect('The network was gone');
+         }
+      });
 
       window.addEventListener('focus', function () {
          pingConnection();

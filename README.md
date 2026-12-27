@@ -81,10 +81,26 @@ var CONFIG = {
     */
    authToken: null,
    /* pingConnection: Set to false disable pinging of the websocket connection.
-    * Otherwise, a ping will be sent every five seconds, and if a response is not received in 3 seconds,
-    * a reconnect will be attempted. If not included in the config file, setting defaults to true.
+    * Otherwise, a ping is sent when nothing was received for five seconds, and a reconnect is attempted after
+    * two pings without an answer. If not included in the config file, setting defaults to true.
     */
    pingConnection: true,
+   /* loadAllEntities: By default only the entities that the config uses are loaded from Home Assistant. They are found
+    * in the text of the config, and by what its functions look up in `this.states`. Set to true to load all of them
+    * (optional, default: false).
+    */
+   loadAllEntities: false,
+   /* extraEntities: More entities to load, in case one is not found automatically (optional). */
+   extraEntities: ['sensor.example'],
+   /* showSavedStates: While connecting, show the values of last time, dimmed and with their time. They are kept in the
+    * browser for up to a day (optional, default: true).
+    */
+   showSavedStates: true,
+   /* connectionLogToHA: The board remembers its last 100 connection problems. Tap the "Reconnecting" label to see them,
+    * or call `openConnectionLog()` from the `action` of a custom tile. Set to true to also write each problem to the log
+    * of Home Assistant after reconnecting (optional, default: false).
+    */
+   connectionLogToHA: false,
    /* nightMode: Dims the board at night (optional). Use 'sun' to follow the sun.sun entity,
     * or an object with a start and end time.
     */
