@@ -381,6 +381,10 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
 
    $scope.hasWallpaper = Boolean(CONFIG.wallpaper);
 
+   if (CONFIG.wallpaper && typeof CONFIG.wallpaper.tileOpacity === 'number') {
+      document.documentElement.style.setProperty('--ha-tile-alpha', CONFIG.wallpaper.tileOpacity);
+   }
+
    $scope.getWallpaper = function () {
       const options = typeof CONFIG.wallpaper === 'string' ? { id: CONFIG.wallpaper } : CONFIG.wallpaper;
       const entity = $scope.states[options.id];

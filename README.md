@@ -136,6 +136,7 @@ var CONFIG = {
       id: 'sensor.bing_wallpaper',
       shade: 0.4, // how much the photo is darkened, from 0 to 1 (default: 0.4)
       caption: true, // (default: true)
+      tileOpacity: 0.6, // lets the photo show through the tiles, only for the Google and Home Assistant themes (default: 1)
    },
    /* locale: locale used for date and number formats - available locales: it, de, es, fr, pt, ru, nl, pl, en-gb, en-us (default).
     * The system uses localization files from the package angular-i18n.

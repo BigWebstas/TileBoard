@@ -850,20 +850,22 @@
 // The `google` theme (dark only, `google-dark` is an alias) reuses the same structure with the Pixel / Material 3 palette and shapes of
 // https://github.com/BigWebstas/google-theme (fork of JuanMTech/google-theme): blue primary, blue active entities,
 // 28px corners and a hairline outline so neighbouring tiles stay distinct.
+// `--ha-tile-alpha` is set on the root by `wallpaper.tileOpacity`.
 .ha-theme-light() {
   --ha-primary: #03a9f4;
   --ha-background: #fafafa;
   --ha-card: #fff;
+  --ha-tile: rgba(255, 255, 255, var(--ha-tile-alpha, 1));
   --ha-text: #212121;
   --ha-text-secondary: #727272;
   --ha-divider: #e0e0e0;
   --ha-icon: #44739e;
   --ha-active: #ffc107;
-  --ha-tile-active: var(--ha-card);
-  --ha-tile-warning: var(--ha-card);
-  --ha-tile-alert: var(--ha-card);
+  --ha-tile-active: var(--ha-tile);
+  --ha-tile-warning: var(--ha-tile);
+  --ha-tile-alert: var(--ha-tile);
   --ha-warning: #ffc107;
-  --ha-tile-good: var(--ha-card);
+  --ha-tile-good: var(--ha-tile);
   --ha-good: #43a047;
   --ha-alert: #db4437;
   --ha-popup-overlay: rgba(0, 0, 0, 0.5);
@@ -875,16 +877,17 @@
   --ha-primary: #03a9f4;
   --ha-background: #111;
   --ha-card: #1c1c1c;
+  --ha-tile: rgba(28, 28, 28, var(--ha-tile-alpha, 1));
   --ha-text: #e1e1e1;
   --ha-text-secondary: #9b9b9b;
   --ha-divider: rgba(225, 225, 225, 0.12);
   --ha-icon: #44739e;
   --ha-active: #ffc107;
-  --ha-tile-active: var(--ha-card);
-  --ha-tile-warning: var(--ha-card);
-  --ha-tile-alert: var(--ha-card);
+  --ha-tile-active: var(--ha-tile);
+  --ha-tile-warning: var(--ha-tile);
+  --ha-tile-alert: var(--ha-tile);
   --ha-warning: #ffc107;
-  --ha-tile-good: var(--ha-card);
+  --ha-tile-good: var(--ha-tile);
   --ha-good: #43a047;
   --ha-alert: #db4437;
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
@@ -908,19 +911,20 @@
   --ha-primary: rgb(168, 199, 250);
   --ha-background: rgb(19, 19, 20);
   --ha-card: rgb(40, 42, 44);
+  --ha-tile: rgba(40, 42, 44, var(--ha-tile-alpha, 1));
   --ha-text: rgb(227, 227, 227);
   --ha-text-secondary: rgb(196, 199, 197);
   --ha-divider: rgb(68, 71, 70);
   --ha-icon: rgb(169, 177, 188);
   --ha-active: rgb(168, 199, 250);
-  --ha-tile-active: rgb(31, 63, 102);
-  --ha-tile-warning: rgb(84, 62, 14);
-  --ha-tile-alert: rgb(105, 34, 30);
+  --ha-tile-active: rgba(31, 63, 102, var(--ha-tile-alpha, 1));
+  --ha-tile-warning: rgba(84, 62, 14, var(--ha-tile-alpha, 1));
+  --ha-tile-alert: rgba(105, 34, 30, var(--ha-tile-alpha, 1));
   --ha-warning: rgb(253, 214, 99);
-  --ha-tile-good: rgb(24, 66, 42);
+  --ha-tile-good: rgba(24, 66, 42, var(--ha-tile-alpha, 1));
   --ha-good: rgb(129, 201, 149);
   --ha-alert: rgb(242, 184, 181);
-  --ha-tile-overdue: rgb(105, 34, 30);
+  --ha-tile-overdue: rgba(105, 34, 30, var(--ha-tile-alpha, 1));
   --ha-popup-overlay: rgba(0, 0, 0, 0.7);
   --ha-radius: 28px;
   --ha-border-width: 1px;
@@ -932,9 +936,9 @@
 
   // Muted fills; the dimming itself comes from main.less.
   &.-night {
-    --ha-tile-active: rgb(36, 51, 70);
-    --ha-tile-warning: rgb(64, 53, 28);
-    --ha-tile-good: rgb(33, 52, 41);
+    --ha-tile-active: rgba(36, 51, 70, var(--ha-tile-alpha, 1));
+    --ha-tile-warning: rgba(64, 53, 28, var(--ha-tile-alpha, 1));
+    --ha-tile-good: rgba(33, 52, 41, var(--ha-tile-alpha, 1));
   }
 }
 
@@ -974,7 +978,7 @@
 
   .item {
     color: var(--ha-text);
-    background: var(--ha-card) !important;
+    background: var(--ha-tile) !important;
     border: var(--ha-border-width) solid var(--ha-divider);
     border-radius: var(--ha-radius);
     box-shadow: none;
@@ -1073,7 +1077,7 @@
 
     // Opt-in with `lightColor`: the tint comes from the light itself.
     &.-light-color {
-      background: var(--ha-card) !important;
+      background: var(--ha-tile) !important;
 
       .item-entity--icon {
         color: var(--ha-text);
