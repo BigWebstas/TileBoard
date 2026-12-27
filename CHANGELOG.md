@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [2.18.0](https://github.com/resoai/TileBoard/compare/v2.17.0...v2.18.0) (2026-12-27)
+
+
+### Features
+
+* add a wallpaper from an entity picture, like the daily photo of Bing ([e345ce2](https://github.com/resoai/TileBoard/commit/e345ce2a736f82a6bd6340ad4d53fb421c5ead55))
+* follow only the used entities, save the last values and log connection problems ([8c1aa48](https://github.com/resoai/TileBoard/commit/8c1aa4868484542dd469876d4df21fe7787aeb59))
+* let the wallpaper show through the tiles ([aae932c](https://github.com/resoai/TileBoard/commit/aae932cc5fba0428912392b8be3f729839d9515c))
+
 ## [2.17.0](https://github.com/resoai/TileBoard/compare/v2.16.0...v2.17.0) (2026-12-24)
 
 
