@@ -120,6 +120,9 @@ var CONFIG = {
    sliderBubble: true,
    /* popupFromTile: Let popups grow out of the tile that was tapped (optional, default: false). */
    popupFromTile: true,
+   /* tapForHistory: Open the history graph when a SENSOR, SENSOR_ICON or GAUGE tile is tapped (optional, default: false).
+    * Tiles with their own `action` keep it, and `action: false` turns the tap off for a tile. */
+   tapForHistory: true,
    /* weatherBackground: A weather entity, shown as rain, snow, clouds or stars behind the tiles (optional).
     * This animates all the time, so leave it out on slow devices.
     * Clouds and stars are hidden while a `wallpaper` photo is shown.

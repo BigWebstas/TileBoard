@@ -138,6 +138,9 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
    innerHeightToCSS();
    window.addEventListener('resize', debounce(innerHeightToCSS, 250));
 
+   // Tiles that only show a value, so `tapForHistory` can use the tap.
+   const SENSOR_TYPES = [TYPES.SENSOR, TYPES.SENSOR_ICON, TYPES.GAUGE];
+
    $scope.entityClick = function (page, item, entity, isConfirmed) {
       if (item.action === false || item.holdToConfirm && !isConfirmed) {
          return;
@@ -148,6 +151,10 @@ App.controller('Main', function ($scope, $timeout, $location, Api, tmhDynamicLoc
             startWaiting(item, entity);
          }
          return callFunction(item.action, [item, entity]);
+      }
+
+      if (CONFIG.tapForHistory && SENSOR_TYPES.includes(item.type) && (item.history || entity && entity.entity_id)) {
+         return $scope.openPopupHistory(item, entity);
       }
    };
 
